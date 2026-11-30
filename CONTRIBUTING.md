@@ -19,11 +19,18 @@ In case you want to remove from global
 pnpm remove --global notcms-kit
 ```
 
-Make sure to check before submitting a PR.
+Make sure to check and test before submitting a PR.
 
 ```sh
 pnpm check
+pnpm test
 ```
+
+`pnpm test` runs the SDK unit tests, the sync Action tests, and every
+`scripts/*.test.mjs` test. It builds the SDK first, because some script tests
+check the built package. To run only the script tests, run `pnpm test:scripts`
+after `pnpm build`. CI runs the same command, so a new `scripts/*.test.mjs` file
+is picked up without any other change.
 
 ## Changesets (Version Management)
 
