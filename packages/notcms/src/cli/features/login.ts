@@ -3,8 +3,8 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import chalk from "chalk";
 import dedent from "dedent";
+import { apiFetch, apiRoutes } from "../../api.js";
 import type { Credentials } from "../types.js";
-import { getApiHost } from "../variables.js";
 
 const CLI_DEVICE_CLIENT_ID = "notcms-cli";
 const CLI_DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
@@ -160,9 +160,9 @@ function openBrowser(url: string): void {
 async function requestDeviceAuthorization(): Promise<DeviceAuthorization> {
   let response: Response;
   try {
-    response = await fetch(buildApiUrl("cli/device/authorization"), {
+    response = await apiFetch(apiRoutes.cliDeviceAuthorization(), {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      contentType: "application/x-www-form-urlencoded",
       body: new URLSearchParams({ client_id: CLI_DEVICE_CLIENT_ID }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -205,9 +205,9 @@ async function pollForCredentials(
 
     let response: Response;
     try {
-      response = await fetch(buildApiUrl("cli/device/token"), {
+      response = await apiFetch(apiRoutes.cliDeviceToken(), {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        contentType: "application/x-www-form-urlencoded",
         body: new URLSearchParams({
           client_id: CLI_DEVICE_CLIENT_ID,
           device_code: authorization.deviceCode,
@@ -261,14 +261,6 @@ async function pollForCredentials(
   }
 
   throw new Error("Login timed out. Run the command again to retry.");
-}
-
-function buildApiUrl(pathname: string): string {
-  const url = new URL(getApiHost());
-  url.pathname = `${url.pathname.replace(/\/$/, "")}/${pathname}`;
-  url.search = "";
-  url.hash = "";
-  return url.toString();
 }
 
 function parseBrowserUrl(value: string): URL {
