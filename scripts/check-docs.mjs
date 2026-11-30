@@ -120,6 +120,19 @@ export async function auditDocs(directory) {
   );
   errors.push(...checkConfigKeys(config));
   const languages = config.navigation.languages;
+  // Mintlify serves every Markdown file under docs/ as a page, even when the
+  // navigation omits it. Maintainer notes placed here become public pages.
+  const languageDirectories = languages.map(({ language }) => `${language}/`);
+  for (const file of files) {
+    if (
+      /\.mdx?$/.test(file) &&
+      !languageDirectories.some((prefix) => file.startsWith(prefix))
+    ) {
+      errors.push(
+        `${file}: Mintlify publishes Markdown outside the language directories; move maintainer notes to maintainers/`
+      );
+    }
+  }
   function checkLink(url, from) {
     const resolved = new URL(
       url,

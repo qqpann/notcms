@@ -39,5 +39,7 @@ jobs:
         run: node --test scripts/sdk-types.test.mjs
       - run: pnpm run test
         working-directory: packages/notcms
+      - run: pnpm run test
+        working-directory: examples/nextjs-simple-blog-template
       - run: pnpm run build:ci
         working-directory: examples/nextjs-simple-blog-template
