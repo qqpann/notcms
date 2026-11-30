@@ -116,6 +116,65 @@ describe("CLI pull output paths", () => {
   );
 });
 
+describe("CLI pull with unsupported property types", () => {
+  it("writes the rest of the schema, warns about each omission and keeps --check passing", async () => {
+    const project = await mkdtemp(
+      path.join(tmpdir(), "notcms-cli-unsupported-")
+    );
+    const server = await startSchemaServer({
+      blog: {
+        id: "db_1",
+        properties: { title: "title", action: "button", ai: "ai_summary" },
+      },
+      authors: { id: "db_2", properties: { name: "title" } },
+    });
+    try {
+      await writeFile(
+        path.join(project, "notcms.config.json"),
+        JSON.stringify({ schema: "schema.ts" })
+      );
+      const env = {
+        ...process.env,
+        NOTCMS_API_HOST: server.url,
+        NOTCMS_SECRET_KEY: "sk_test",
+        NOTCMS_WORKSPACE_ID: "ws_test",
+      };
+      const options = { cwd: project, env };
+
+      const pulled = await runProcess(
+        process.execPath,
+        [cliPath, "pull"],
+        options
+      );
+      expect(pulled.code, `${pulled.stdout}\n${pulled.stderr}`).toBe(0);
+      const generated = await readFile(path.join(project, "schema.ts"), "utf8");
+      expect(generated).toContain('"authors"');
+      expect(generated).toContain('"title"');
+      expect(generated).not.toContain("button");
+      expect(generated).not.toContain("ai_summary");
+      expect(pulled.stderr).toContain("[ Unsupported properties ]");
+      expect(pulled.stderr).toMatch(
+        /NotCMS does not deliver values[\s\S]*blog\.action \(button\)/
+      );
+      expect(pulled.stderr).toMatch(
+        /does not know[\s\S]*blog\.ai \(ai_summary\)[\s\S]*Update notcms/
+      );
+
+      const checked = await runProcess(
+        process.execPath,
+        [cliPath, "pull", "--check"],
+        options
+      );
+      expect(checked.code, `${checked.stdout}\n${checked.stderr}`).toBe(0);
+      expect(checked.stdout).toContain("is up to date.");
+      expect(checked.stderr).toContain("blog.action (button)");
+    } finally {
+      await closeServer(server.server);
+      await rm(project, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("CLI env files", () => {
   it("still reports a missing env file that was passed with --env", async () => {
     const project = await mkdtemp(path.join(tmpdir(), "notcms-cli-env-"));
@@ -138,20 +197,16 @@ describe("CLI env files", () => {
   });
 });
 
-async function startSchemaServer(): Promise<{ server: Server; url: string }> {
+async function startSchemaServer(
+  schema: unknown = { blog: { id: "db_1", properties: { title: "title" } } }
+): Promise<{ server: Server; url: string }> {
   const server = createServer((request, response) => {
     if (
       request.url === "/v1/ws/ws_test/schema?include=options" &&
       request.headers.authorization === "Bearer sk_test"
     ) {
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(
-        JSON.stringify({
-          schema: {
-            blog: { id: "db_1", properties: { title: "title" } },
-          },
-        })
-      );
+      response.end(JSON.stringify({ schema }));
       return;
     }
 

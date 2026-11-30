@@ -1,4 +1,8 @@
-import { fetchSchema, fetchSchemaResponse } from "../src/cli/features/schema";
+import {
+  fetchSchema,
+  fetchSchemaResponse,
+  UNDELIVERED_PROPERTY_TYPES,
+} from "../src/cli/features/schema";
 import { PROPERTY_TYPES } from "../src/types";
 
 describe("fetchSchema", () => {
@@ -184,11 +188,83 @@ describe("fetchSchema", () => {
         authors: { id: "db_2", properties: { name: "title" } },
       },
       unsupportedProperties: [
-        { database: "blog", property: "action", type: "button" },
-        { database: "blog", property: "location", type: "place" },
-        { database: "blog", property: "review", type: "verification" },
+        {
+          database: "blog",
+          property: "action",
+          type: "button",
+          reason: "undelivered",
+        },
+        {
+          database: "blog",
+          property: "location",
+          type: "place",
+          reason: "undelivered",
+        },
+        {
+          database: "blog",
+          property: "review",
+          type: "verification",
+          reason: "undelivered",
+        },
       ],
     });
+  });
+
+  it("keeps undelivered types apart from the supported ones", () => {
+    const supported: ReadonlySet<string> = new Set(PROPERTY_TYPES);
+    for (const type of UNDELIVERED_PROPERTY_TYPES) {
+      expect(supported.has(type)).toBe(false);
+    }
+  });
+
+  // Boundary fixture: the server writes each Notion data source property's
+  // `type` into the schema as is. This payload has one property of every type
+  // the server can send today, plus one type Notion might add later.
+  it("reads a server schema with every Notion property type", async () => {
+    stubCredentials();
+    const delivered = Object.fromEntries(
+      PROPERTY_TYPES.map((type) => [`p_${type}`, type])
+    );
+    const schema = {
+      everything: {
+        id: "db_1",
+        properties: {
+          ...delivered,
+          p_button: "button",
+          p_place: "place",
+          p_verification: "verification",
+          p_future: "future_type",
+        },
+        options: { p_select: ["a"], p_status: ["Done"], p_multi_select: [] },
+      },
+      plain: { id: "db_2", properties: { name: "title" } },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ schema }), { status: 200 })
+        )
+    );
+
+    const response = await fetchSchemaResponse();
+    expect(response.schema).toEqual({
+      everything: {
+        id: "db_1",
+        properties: delivered,
+        options: { p_select: ["a"], p_status: ["Done"], p_multi_select: [] },
+      },
+      plain: { id: "db_2", properties: { name: "title" } },
+    });
+    expect(
+      response.unsupportedProperties.map(({ type, reason }) => [type, reason])
+    ).toEqual([
+      ["button", "undelivered"],
+      ["place", "undelivered"],
+      ["verification", "undelivered"],
+      ["future_type", "unknown"],
+    ]);
   });
 
   it("keeps prototype-like names as data while omitting a property", async () => {
@@ -202,6 +278,33 @@ describe("fetchSchema", () => {
     const schema = await fetchSchema();
     expect(Object.keys(schema)).toEqual(["__proto__"]);
     expect(Object.keys(schema["__proto__"].properties)).toEqual(["__proto__"]);
+  });
+
+  it("reports a type this version does not know as unknown", async () => {
+    stubCredentials();
+    const schema = {
+      blog: { id: "db_1", properties: { title: "title", ai: "ai_summary" } },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ schema }), { status: 200 })
+        )
+    );
+
+    await expect(fetchSchemaResponse()).resolves.toEqual({
+      schema: { blog: { id: "db_1", properties: { title: "title" } } },
+      unsupportedProperties: [
+        {
+          database: "blog",
+          property: "ai",
+          type: "ai_summary",
+          reason: "unknown",
+        },
+      ],
+    });
   });
 
   it("drops options that belong to an omitted property", async () => {

@@ -52,11 +52,36 @@ export function isSchema(value: unknown): value is Schema {
   return isPlainObject(value) && Object.values(value).every(isSchemaEntry);
 }
 
-/** A property whose Notion type this SDK version cannot represent yet. */
+/**
+ * Notion property types that NotCMS knows about but does not deliver values
+ * for. The API lists them in the schema with their Notion type name, and the
+ * content API returns no usable value for them, so the generated schema leaves
+ * them out. Updating notcms does not add them; NotCMS itself has to support
+ * them first.
+ */
+export const UNDELIVERED_PROPERTY_TYPES = [
+  "button",
+  "place",
+  "verification",
+] as const;
+
+const UNDELIVERED_PROPERTY_TYPE_SET: ReadonlySet<string> = new Set(
+  UNDELIVERED_PROPERTY_TYPES
+);
+
+/**
+ * A property left out of the generated schema.
+ *
+ * - `undelivered`: a Notion type in `UNDELIVERED_PROPERTY_TYPES`, which no
+ *   notcms version can use yet.
+ * - `unknown`: a type this notcms version does not recognize, for example a
+ *   Notion type added after this release. A newer notcms may support it.
+ */
 export type UnsupportedProperty = {
   database: string;
   property: string;
   type: string;
+  reason: "undelivered" | "unknown";
 };
 
 export type FetchedSchemaResponse = {
@@ -70,12 +95,6 @@ export type FetchedSchemaResponse = {
   unsupportedProperties: UnsupportedProperty[];
 };
 
-/**
- * Remove string-typed properties whose type is unknown to this SDK, so that
- * one new Notion property type does not reject the whole workspace schema.
- * Anything else that is malformed (non-string types, unknown fields) is left
- * in place for `isSchema` to reject.
- */
 /** Define an own property, so a `__proto__` key stays data, as in JSON.parse. */
 function setOwn(target: Record<string, unknown>, key: string, value: unknown) {
   Object.defineProperty(target, key, {
@@ -85,6 +104,13 @@ function setOwn(target: Record<string, unknown>, key: string, value: unknown) {
     configurable: true,
   });
 }
+
+/**
+ * Remove string-typed properties whose type is not in `PROPERTY_TYPES`, so
+ * that one special or new Notion property type does not reject the whole
+ * workspace schema. Anything else that is malformed (non-string types, unknown
+ * fields) is left in place for `isSchema` to reject.
+ */
 
 function omitUnsupportedProperties(value: unknown): {
   value: unknown;
@@ -102,7 +128,14 @@ function omitUnsupportedProperties(value: unknown): {
     const omitted = new Set<string>();
     for (const [property, type] of Object.entries(entry.properties)) {
       if (typeof type === "string" && !PROPERTY_TYPE_SET.has(type)) {
-        unsupportedProperties.push({ database, property, type });
+        unsupportedProperties.push({
+          database,
+          property,
+          type,
+          reason: UNDELIVERED_PROPERTY_TYPE_SET.has(type)
+            ? "undelivered"
+            : "unknown",
+        });
         omitted.add(property);
       } else {
         setOwn(properties, property, type);

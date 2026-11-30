@@ -99,6 +99,13 @@ A normal pull compares the previous generated schema and reports added or remove
 
 Stale `pull --check` also prints the semantic summary without writing. The first pull and an unsupported previous schema file have distinct messages. Comparison never executes the local module.
 
+## Omitted property types
+
+Some Notion property types are left out of the generated schema, and `pull` lists each omitted property in an "Unsupported properties" warning. Other databases and properties are generated as usual, and `pull --check` compares only the generated schema, so a warning alone does not fail the check.
+
+- `button`, `place` and `verification`: NotCMS does not deliver values for these types. Updating notcms does not add them.
+- A type this notcms version does not know, such as one Notion added later: a newer notcms may support it, so the warning suggests updating.
+
 ## Choice types
 
 The CLI automatically requests choice metadata with `?include=options`. Older CLIs keep receiving schemas without options, so their generated modules remain compatible with older SDKs.
