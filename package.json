@@ -22,8 +22,8 @@
     "dev:isolated": "pnpm --filter blog-demo dev --port 4500"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "@changesets/cli": "^3.0.3",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/cli": "^3.1.0",
     "husky": "^9.1.7",
     "turbo": "^2.11.13",
     "typescript": "7.0.2"
