@@ -135,6 +135,26 @@ describe("DatabaseHandler", () => {
     expect(error).toBeNull();
   });
 
+  it("encodes workspace, database and page IDs as single path segments", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ data: { id: "p1" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new Client({
+      secretKey: "sk_test",
+      workspaceId: "ws/test",
+      schema,
+    }).query.abc.get("../schema?include=options#x");
+
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe(
+      "/v1/ws/ws%2Ftest/db/abc/pages/..%2Fschema%3Finclude%3Doptions%23x"
+    );
+    expect(url.search).toBe("");
+    expect(url.hash).toBe("");
+  });
+
   it("returns an error tuple when the API host is invalid", async () => {
     vi.stubEnv("NOTCMS_API_HOST", "not a URL");
     vi.resetModules();
