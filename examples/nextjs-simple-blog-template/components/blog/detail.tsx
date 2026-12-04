@@ -59,7 +59,7 @@ export function BlogPageDetail({
 }
 function WriterProfileCard({ writer }: { writer: Writer }) {
   return (
-    <div className="max-w-[600px] p-6 rounded-[20px] border-white border-[0.5px] border-opacity-10 items-start gap-6 inline-flex shadow-[inset_0px_-40px_48px_0px_rgba(255,255,255,0.08)]">
+    <div className="max-w-[600px] p-6 rounded-[20px] border-white/10 border-[0.5px] items-start gap-6 inline-flex shadow-[inset_0px_-40px_48px_0px_rgba(255,255,255,0.08)]">
       <WriterAvatar
         writer={writer}
         size={56}

@@ -12,7 +12,7 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - postcss@8.5.17
 
-# Tailwind 3 and postcss-nested retain the same selector-parser API with the fixed v7 line.
+# @tailwindcss/typography retains the same selector-parser API with the fixed v7 line.
 overrides:
   "vite@>=7.0.0 <7.3.7": "7.3.7"
   "undici@>=6.0.0 <6.29.1": "6.29.1"
