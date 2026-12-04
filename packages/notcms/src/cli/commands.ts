@@ -331,28 +331,45 @@ function printUnsupportedProperties(
   properties: PullSchemaResult["unsupportedProperties"]
 ) {
   if (properties.length === 0) return;
-  const lines = properties.map(
-    ({ database, property, type }) =>
-      `  - ${database}.${property} (${chalk.yellow(type)})`
-  );
+  const format = ({
+    database,
+    property,
+    type,
+  }: PullSchemaResult["unsupportedProperties"][number]) =>
+    `  - ${database}.${property} (${chalk.yellow(type)})`;
+  const undelivered = properties.filter((p) => p.reason === "undelivered");
+  const unknown = properties.filter((p) => p.reason === "unknown");
+  const sections: string[] = [];
+  if (undelivered.length > 0) {
+    sections.push(
+      [
+        "NotCMS does not deliver values for these Notion property types,",
+        "so they were left out of the generated schema:",
+        "",
+        ...undelivered.map(format),
+      ].join("\n")
+    );
+  }
+  if (unknown.length > 0) {
+    sections.push(
+      [
+        "These properties use types this notcms version does not know,",
+        "so they were left out of the generated schema:",
+        "",
+        ...unknown.map(format),
+        "",
+        "Update notcms to pick up support for newer property types.",
+      ].join("\n")
+    );
+  }
+  sections.push("Other databases and properties are available as usual.");
   console.warn(
-    boxen(
-      dedent`
-        These properties use types this notcms version does not support yet,
-        so they were left out of the generated schema:
-
-        ${lines.join("\n")}
-
-        Other databases and properties are available as usual.
-        Update notcms to pick up support for newer property types.
-      `,
-      {
-        padding: 1,
-        title: "[ Unsupported properties ]",
-        borderColor: "yellow",
-        borderStyle: "round",
-      }
-    )
+    boxen(sections.join("\n\n"), {
+      padding: 1,
+      title: "[ Unsupported properties ]",
+      borderColor: "yellow",
+      borderStyle: "round",
+    })
   );
 }
 
