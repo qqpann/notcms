@@ -10,16 +10,23 @@ pnpm install
 # rebuild the SDK and bundled CLI while you code
 pnpm dev
 
-# run the SDK and Sync Action tests
+# run the SDK, Sync Action and script tests
 pnpm test
 ```
 
-Make sure to check before submitting a PR.
+Make sure to check and test before submitting a PR.
 
 ```sh
 pnpm check
 pnpm typecheck
+pnpm test
 ```
+
+`pnpm test` runs the SDK unit tests, the sync Action tests, and every
+`scripts/*.test.mjs` test. It builds the SDK first, because some script tests
+check the built package. To run only the script tests, run `pnpm test:scripts`
+after `pnpm build`. CI runs the same command, so a new `scripts/*.test.mjs` file
+is picked up without any other change.
 
 `packages/notcms-kit` is the deprecated standalone CLI. The CLI now ships in
 `notcms` (`npx notcms <command>`), so new work belongs in `packages/notcms`.

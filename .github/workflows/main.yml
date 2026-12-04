@@ -21,22 +21,16 @@ jobs:
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm test:docs
       - run: pnpm check:docs
-      - run: pnpm test:staged-publish
-      - run: pnpm test:sdk-releases
-      - run: pnpm test:dependency-security
-      - run: pnpm test:sync-release
       - run: pnpm --filter notcms-sync-action test
       - run: pnpm --filter notcms-sync-action build
       - name: Typecheck all workspaces with TypeScript 7
         run: pnpm typecheck
       - run: pnpm run build
         working-directory: packages/notcms
-      - name: Test bundled CLI environment loading
-        run: node --test scripts/cli-bundle.test.mjs
-      - name: Type-check the built package from ES module and CommonJS projects
-        run: node --test scripts/sdk-types.test.mjs
+      # Runs every scripts/*.test.mjs. Some of them (cli-bundle, sdk-types)
+      # check the built package, so this step stays after the build.
+      - run: pnpm test:scripts
       - run: pnpm run test
         working-directory: packages/notcms
       - run: pnpm run test
