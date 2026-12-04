@@ -1,5 +1,5 @@
+import { apiFetch, apiRoutes, readApiData } from "./api";
 import type { ListInclude, ListOptions, ListPagesOptions } from "./query";
-import { routes } from "./routes";
 import type { InferDatabaseProperties, Page, Pages, Schema } from "./types";
 import { getEnv } from "./utils/env";
 
@@ -34,29 +34,15 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   // common function to fetch data
   private async fetch<T>(
     createUrl: () => string | URL,
-    method: string
+    method: "GET"
   ): Promise<QueryResult<T>> {
     let response: Response | undefined;
     try {
-      response = await fetch(createUrl(), {
+      response = await apiFetch(createUrl(), {
         method,
-        headers: {
-          Authorization: `Bearer ${this.secretKey}`,
-          "Content-Type": "application/json",
-        },
+        secretKey: this.secretKey,
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(
-          `Failed to fetch data. [${response.status} ${response.statusText}]: ${errorText}`
-        );
-      }
-
-      const { data } = (await response.json()) as { data: T };
-
-      // TODO: check if data is of type T
-      // maybe in a test?
+      const data = await readApiData<T>(response);
 
       return [data, null, response] as const;
     } catch (error) {
@@ -130,7 +116,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   }
 
   private pagesUrl(options?: ListOptions<TDatabase>) {
-    const url = new URL(routes.pages(this.workspaceId, this.databaseId));
+    const url = apiRoutes.pages(this.workspaceId, this.databaseId);
     if (options?.where !== undefined) {
       url.searchParams.set("filter", JSON.stringify(options.where));
     }
@@ -160,7 +146,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
     pageId: string
   ): Promise<QueryResult<Page<InferDatabaseProperties<TDatabase>>>> {
     return this.fetch<Page<InferDatabaseProperties<TDatabase>>>(
-      () => routes.page(this.workspaceId, this.databaseId, pageId),
+      () => apiRoutes.page(this.workspaceId, this.databaseId, pageId),
       "GET"
     );
   }

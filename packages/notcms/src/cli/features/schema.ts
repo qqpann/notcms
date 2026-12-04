@@ -1,9 +1,8 @@
 import chalk from "chalk";
 import dedent from "dedent";
+import { apiFetch, apiRoutes, getApiHost } from "../../api.js";
 import { PROPERTY_TYPES, type Properties, type Schema } from "../../types.js";
-import { routes } from "../routes.js";
 import type { Credentials } from "../types.js";
-import { getApiHost } from "../variables.js";
 
 const DASHBOARD_URL = "https://dash.notcms.com/";
 
@@ -156,12 +155,9 @@ export async function fetchSchemaResponse(
 
   let res: Response;
   try {
-    res = await fetch(routes.schema(workspaceId), {
+    res = await apiFetch(apiRoutes.schema(workspaceId), {
       method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${secretKey}`,
-      },
+      secretKey,
     });
   } catch (error) {
     // fetch() rejects only when no HTTP response arrives (DNS, connection,
