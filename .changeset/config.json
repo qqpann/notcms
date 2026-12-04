@@ -7,5 +7,7 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["notcms-kit"]
+  "ignore": ["notcms-kit"],
+  "format": false,
+  "bumpVersionsWithWorkspaceProtocolOnly": true
 }
