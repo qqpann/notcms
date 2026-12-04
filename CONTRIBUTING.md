@@ -1,28 +1,24 @@
 # Contribution Guide
 
-## Local development notcms-kit
+## Local development
 
-```bash
-cd packages/notcms-kit
-
-# if first time, you may need to run also:
-# pnpm config set prefix ~/.pnpm-global
-pnpm link --global
-
-# watch the changes while you code
-pnpm watch
-```
-
-In case you want to remove from global
+Use Node 26.13.0 and pnpm 12.18.0.
 
 ```sh
-pnpm remove --global notcms-kit
+pnpm install
+
+# rebuild the SDK and bundled CLI while you code
+pnpm dev
+
+# run the SDK, Sync Action and script tests
+pnpm test
 ```
 
 Make sure to check and test before submitting a PR.
 
 ```sh
 pnpm check
+pnpm typecheck
 pnpm test
 ```
 
@@ -32,11 +28,14 @@ check the built package. To run only the script tests, run `pnpm test:scripts`
 after `pnpm build`. CI runs the same command, so a new `scripts/*.test.mjs` file
 is picked up without any other change.
 
+`packages/notcms-kit` is the deprecated standalone CLI. The CLI now ships in
+`notcms` (`npx notcms <command>`), so new work belongs in `packages/notcms`.
+
 ## Changesets (Version Management)
 
 This project uses [Changesets](https://github.com/changesets/changesets) for version management and changelog generation.
 
-**Changes to the published SDK or bundled CLI must include a changeset.** Workflow-only, documentation-only and private Action changes use their own validation/release process. Contributor tooling uses Node 26.13.0 and pnpm 12.18.0. See [dependency security](./docs/dependency-security.md).
+**Changes to the published SDK or bundled CLI must include a changeset.** Workflow-only, documentation-only and private Action changes use their own validation/release process. See [dependency security](./maintainers/dependency-security.md).
 
 ### TypeScript toolchain
 
@@ -82,7 +81,7 @@ When changes with changesets are merged to `main`:
 
 1. A "Version Packages" PR is automatically created
 2. This PR updates versions and CHANGELOGs
-3. After merge, packages are staged; an owner must approve npm publication as described in [staged publishing](./docs/npm-staged-publishing.md).
+3. After merge, packages are staged; an owner must approve npm publication as described in [staged publishing](./maintainers/npm-staged-publishing.md).
 
 
 ## Documentation
@@ -102,8 +101,10 @@ For structure, see Drizzle's [schema](https://orm.drizzle.team/docs/sql-schema-d
 The public site at `https://docs.notcms.com` is built by Mintlify from this
 repository's `main` branch, with `docs` as the configured subdirectory.
 `docs/docs.json` owns navigation and site settings; `docs/en/` and `docs/ja/`
-own the public prose. The private NotCMSApp repository owns the marketing
-site's links, not these pages. A documentation PR merged here can publish
+own the public prose. Mintlify serves every Markdown file under `docs/`, even
+when it is not in the navigation, so maintainer notes belong in `maintainers/`;
+`check:docs` rejects Markdown outside the language directories. The private
+NotCMSApp repository owns the marketing site's links, not these pages. A documentation PR merged here can publish
 independently of an npm release. Do not describe an unreleased API as available;
 state the first published version when introducing a new feature.
 

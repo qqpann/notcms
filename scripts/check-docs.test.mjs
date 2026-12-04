@@ -73,7 +73,16 @@ test("reports broken links, missing English sources, and missing navigation with
       path.join(root, "ja/orphan.mdx"),
       "# Missing English source"
     );
+    await writeFile(path.join(root, "release-notes.md"), "# Maintainer note");
     const { errors } = await auditDocs(root);
+    assert.ok(
+      errors.some((e) =>
+        e.includes(
+          "release-notes.md: Mintlify publishes Markdown outside the language directories"
+        )
+      )
+    );
+    assert.ok(!errors.some((e) => /en\/page\.mdx: Mintlify publishes/.test(e)));
     assert.ok(
       errors.some((e) =>
         e.includes("docs.json.logo.href: use https://www.notcms.com")
