@@ -68,7 +68,7 @@ function HeroBlogPostCard({ className, page, writer }: Props) {
     <Link
       href={`/blog/${page.id}`}
       className={cn(
-        "flex items-start p-4 gap-8 rounded-3xl w-full shadow-[inset_0px_-80px_96px_#ffffff14] border border-white border-opacity-10",
+        "flex items-start p-4 gap-8 rounded-3xl w-full shadow-[inset_0px_-80px_96px_#ffffff14] border border-white/10",
         className
       )}
     >
@@ -118,7 +118,7 @@ function BlogPostCard({ className, page, writer }: Props) {
     <Link
       href={`/blog/${page.id}`}
       className={cn(
-        "flex flex-col items-start gap-5 pt-4 pb-5 px-4 bg-[#ffffff03] rounded-3xl overflow-hidden border-white border-opacity-10 border-[0.5px] shadow-[inset_0px_-80px_96px_#ffffff14]",
+        "flex flex-col items-start gap-5 pt-4 pb-5 px-4 bg-[#ffffff03] rounded-3xl overflow-hidden border-white/10 border-[0.5px] shadow-[inset_0px_-80px_96px_#ffffff14]",
         className
       )}
     >

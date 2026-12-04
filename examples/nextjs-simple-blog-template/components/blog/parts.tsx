@@ -20,7 +20,7 @@ export function PostThumbnail({
   return (
     <div
       className={cn(
-        "relative overflow-hidden bg-gradient-to-br from-white/15 to-white/[0.03]",
+        "relative overflow-hidden bg-linear-to-br from-white/15 to-white/[0.03]",
         className
       )}
     >
