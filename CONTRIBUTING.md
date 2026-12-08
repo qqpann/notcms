@@ -35,7 +35,9 @@ is picked up without any other change.
 
 This project uses [Changesets](https://github.com/changesets/changesets) for version management and changelog generation.
 
-**Changes to the published SDK or bundled CLI must include a changeset.** Workflow-only, documentation-only and private Action changes use their own validation/release process. See [dependency security](./maintainers/dependency-security.md).
+**Changes to the published SDK or bundled CLI must include a changeset.** Workflow-only, documentation-only and private Action changes use their own validation/release process. The CLI bundles the packages it imports from the SDK's `devDependencies` (such as `commander` and `@inquirer/prompts`) into `dist/cli.cjs`, so updating one of them changes the published package and needs a patch changeset too.
+
+`scripts/changesets-version.test.mjs` runs `changeset version` on a fixture with this repository's `.changeset/config.json`. If it fails after a Changesets upgrade or a config change, the Version Packages PR would fail the same way.
 
 ### TypeScript toolchain
 
