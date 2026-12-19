@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { resolveFilePath, sanitizeSegment } from "../src/file-mapper.js";
+import {
+  assertNoPathCollisions,
+  resolveFilePath,
+  sanitizeSegment,
+} from "../src/file-mapper.js";
 import type { PageData } from "../src/notcms-client.js";
 
 describe("sanitizeSegment", () => {
@@ -213,5 +217,47 @@ describe("resolveFilePath", () => {
     };
     const result = resolveFilePath("{db}/{category}/{title}.md", page, "docs");
     expect(result.path).toBe("docs/legal/Privacy-Policy.md");
+  });
+});
+
+describe("assertNoPathCollisions", () => {
+  it("accepts distinct paths", () => {
+    expect(() =>
+      assertNoPathCollisions([
+        {
+          filePath: "content/blog/a.md",
+          pageId: "p1",
+          title: "a",
+          dbName: "blog",
+        },
+        {
+          filePath: "content/blog/b.md",
+          pageId: "p2",
+          title: "b",
+          dbName: "blog",
+        },
+      ])
+    ).not.toThrow();
+  });
+
+  it("fails with both pages and the shared path when titles map to the same file", () => {
+    expect(() =>
+      assertNoPathCollisions([
+        {
+          filePath: "content/blog/Team-FAQ.md",
+          pageId: "p1",
+          title: "Team FAQ",
+          dbName: "blog",
+        },
+        {
+          filePath: "content/blog/Team-FAQ.md",
+          pageId: "p2",
+          title: "Team-FAQ",
+          dbName: "blog",
+        },
+      ])
+    ).toThrow(
+      /content\/blog\/Team-FAQ\.md:\n {2}- "Team FAQ" \(p1\) in "blog"\n {2}- "Team-FAQ" \(p2\) in "blog"[\s\S]*\{id\}/
+    );
   });
 });

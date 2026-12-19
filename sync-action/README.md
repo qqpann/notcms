@@ -96,6 +96,7 @@ file_path: "docs/{title}-{id}.md"
 
 - Each `{var}` value is sanitized for filesystem safety (CJK characters preserved)
 - If any placeholder resolves to an empty value, the page is skipped with a warning
+- If two different pages resolve to the same file (for example the titles `Team FAQ` and `Team-FAQ`, or two pages with the same title), the run fails before writing any file and lists both pages. Add `{id}` or a unique slug property to `file_path`
 - Files are only written when content has actually changed
 - In PR modes, an existing open NotCMS sync PR is reused. If the generated content already matches that PR, no new commit or PR is created. Generated files that were previously added to that PR are removed when their NotCMS page disappears or moves to a new path.
 
