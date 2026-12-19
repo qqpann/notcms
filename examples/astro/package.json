@@ -1,0 +1,14 @@
+{
+  "name": "notcms-astro-example",
+  "private": true,
+  "type": "module",
+  "description": "Astro guide example. CI runs scripts/verify-astro-guide.mjs with this package's node_modules.",
+  "scripts": {
+    "build": "astro build"
+  },
+  "dependencies": {
+    "astro": "7.5.2",
+    "notcms": "workspace:*",
+    "vite": "8.4.4"
+  }
+}
