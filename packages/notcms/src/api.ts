@@ -77,14 +77,41 @@ export function apiFetch(
 /**
  * Read the `data` field of a successful content API response. Throws with the
  * status and response body when the response is not OK.
+ *
+ * `isExpected` checks the shape of `data`. A 2xx response whose body has no
+ * `data` field, or whose `data` has the wrong shape, throws too, so callers
+ * that return an error tuple report it instead of returning `undefined` (or a
+ * value of the wrong type) as a success.
  */
-export async function readApiData<T>(response: Response): Promise<T> {
+export async function readApiData<T>(
+  response: Response,
+  isExpected: (data: unknown) => boolean
+): Promise<T> {
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(
       `Failed to fetch data. [${response.status} ${response.statusText}]: ${errorText}`
     );
   }
-  const { data } = (await response.json()) as { data: T };
-  return data;
+  const body: unknown = await response.json();
+  const data =
+    typeof body === "object" && body !== null && "data" in body
+      ? body.data
+      : undefined;
+  if (!isExpected(data)) {
+    throw new Error(
+      `Unexpected response from the NotCMS API. [${response.status} ${response.statusText}]: the response body has no valid "data" field.`
+    );
+  }
+  return data as T;
+}
+
+/** `data` of a page list response: an array of pages. */
+export function isPageList(data: unknown): boolean {
+  return Array.isArray(data) && data.every(isPageObject);
+}
+
+/** `data` of a single page response: a page object. */
+export function isPageObject(data: unknown): boolean {
+  return typeof data === "object" && data !== null && !Array.isArray(data);
 }
