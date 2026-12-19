@@ -33,27 +33,38 @@ export const PROPERTY_TYPES = [
   "relation",
 ] as const;
 
+/** A Notion property type that a generated schema can contain. */
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 
 export type Properties = Record<string, PropertyType>;
 
+/** Known choice names of `select`, `status` and `multi_select` properties. */
 export type PropertyOptions = Record<string, readonly string[]>;
+/**
+ * The shape of the schema module that `notcms pull` generates: one entry per
+ * database, keyed by the name used in `nc.query`.
+ *
+ * @see https://docs.notcms.com/en/usage/schema-and-types
+ */
 export type Schema = Record<
   string,
   { id: string; properties: Properties; options?: PropertyOptions }
 >;
 
+/** The `properties` type of one database entry, such as `typeof schema.blog`. */
 export type InferDatabaseProperties<T extends Schema[string]> = InferProperties<
   T["properties"],
   T extends { options: infer O extends PropertyOptions } ? O : {}
 >;
 
+/** A page with its Markdown `content`, as `get()` and `getFirst()` return. */
 export type Page<T> = Prettify<{
   id: string;
   title: string;
   properties: T;
   content: string;
 }>;
+/** The pages that `list()` returns without `include`, so without `content`. */
 export type Pages<T> = Prettify<{
   id: string;
   title: string;

@@ -111,8 +111,17 @@ const [pages] = await nc.query.blog.list();
 // Markdown 本文を含めて一覧を1回で取得
 const [posts] = await nc.query.blog.list({ include: ["content"] });
 
+// スキーマのプロパティで絞り込み・並べ替え
+const [published] = await nc.query.blog.list({
+  where: { published: true },
+  sort: { title: "asc" },
+});
+
 // 特定のブログ記事を取得
 const [page] = await nc.query.blog.get("page_id");
+
+// 条件に合う最初のページを取得（なければ null）
+const [post] = await nc.query.blog.getFirst({ where: { title: "Hello" } });
 
 // エラーへの対応
 const [data, error] = await nc.query.blog.list();
@@ -120,6 +129,16 @@ if (error) {
   console.error("Failed to fetch blog posts:", error);
 }
 ```
+
+### ドキュメント
+
+| 内容 | ガイド |
+| --- | --- |
+| プロジェクトの準備 | [クイックスタート](https://docs.notcms.com/ja/quickstart)、[クライアントの初期化](https://docs.notcms.com/ja/usage/initializing-client) |
+| コンテンツの取得 | [一覧取得](https://docs.notcms.com/ja/usage/list)（絞り込み、並べ替え、本文、リレーション）、[1件の取得](https://docs.notcms.com/ja/usage/get) |
+| 型 | [スキーマと型](https://docs.notcms.com/ja/usage/schema-and-types)：Notion のプロパティと TypeScript の型の対応 |
+| エラー | [エラーとレート制限](https://docs.notcms.com/ja/usage/errors-and-rate-limits) |
+| CLI | [init](https://docs.notcms.com/ja/cli-commands/init)、[login](https://docs.notcms.com/ja/cli-commands/login)、[pull](https://docs.notcms.com/ja/cli-commands/pull)、[CI でのスキーマ確認](https://docs.notcms.com/ja/cli-commands/schema-ci) |
 
 ### 従来の CLI・SDK からのアップグレード
 

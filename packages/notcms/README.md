@@ -94,7 +94,24 @@ const [page] = await nc.query.blog.get(pages[0].id);
 
 // Include each page's Markdown content in the list response
 const [posts] = await nc.query.blog.list({ include: ["content"] });
+
+// Filter and sort, or find the first match (null when none)
+const [published] = await nc.query.blog.list({
+  where: { published: true },
+  sort: { title: "asc" },
+});
+const [post] = await nc.query.blog.getFirst({ where: { title: "Hello" } });
 ```
+
+Every query resolves to `[data, error, response]` instead of throwing.
+
+### Documentation
+
+- [Quickstart](https://docs.notcms.com/en/quickstart)
+- [List](https://docs.notcms.com/en/usage/list) and [Get](https://docs.notcms.com/en/usage/get)
+- [Schema and types](https://docs.notcms.com/en/usage/schema-and-types)
+- [Errors and rate limits](https://docs.notcms.com/en/usage/errors-and-rate-limits)
+- CLI: [init](https://docs.notcms.com/en/cli-commands/init), [login](https://docs.notcms.com/en/cli-commands/login), [pull](https://docs.notcms.com/en/cli-commands/pull)
 
 <!-- -->
 
