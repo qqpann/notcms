@@ -67,8 +67,15 @@ export type Sort<TDatabase extends Schema[string]> = {
   };
 }[SortableKeys<TDatabase["properties"]>];
 
+/**
+ * Options for `getFirst()`, and the filter and sort options of `list()`.
+ *
+ * @see https://docs.notcms.com/en/usage/list#filter-and-sort
+ */
 export type ListOptions<TDatabase extends Schema[string]> = {
+  /** Conditions that every returned page matches. */
   where?: Where<TDatabase>;
+  /** One property to sort by. Without it, pages are in registration order. */
   sort?: Sort<TDatabase>;
 };
 
