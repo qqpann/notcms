@@ -3,7 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findStaleSyncFiles, handleOnChange } from "../src/git.js";
+import {
+  findOpenSyncPr,
+  findStaleSyncFiles,
+  handleOnChange,
+  syncScopeKey,
+} from "../src/git.js";
 
 const prList = vi.hoisted(() => vi.fn());
 vi.mock("@actions/github", () => ({
@@ -99,5 +104,62 @@ describe("findStaleSyncFiles", () => {
     await expect(
       findStaleSyncFiles("main", "notcms/sync-1", [], [], [])
     ).resolves.toEqual(["content/old.md"]);
+  });
+});
+
+describe("sync PR scope", () => {
+  const scopeA = syncScopeKey("workspace-a", "content/{db}/{title}.md");
+  const scopeB = syncScopeKey("workspace-b", "docs/{db}/{title}.md");
+
+  function syncPr(number: number, ref: string) {
+    return {
+      title: "chore(notcms): sync content",
+      number,
+      html_url: `https://github.com/fixture/repo/pull/${number}`,
+      head: { ref, repo: { full_name: "fixture/repo" } },
+    };
+  }
+
+  beforeEach(() => {
+    prList.mockReset();
+  });
+
+  it("derives a stable key that differs by workspace and output path and hides the workspace ID", () => {
+    expect(syncScopeKey("workspace-a", "content/{db}/{title}.md")).toBe(scopeA);
+    expect(scopeA).not.toBe(scopeB);
+    expect(syncScopeKey("workspace-a", "docs/{db}/{title}.md")).not.toBe(
+      scopeA
+    );
+    expect(scopeA).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("reuses only the PR opened by the same scope (A → B → A)", async () => {
+    const prA = syncPr(1, `notcms/sync-${scopeA}-100`);
+    prList.mockResolvedValue({ data: [prA] });
+
+    // B must not pick up A's PR (and so never deletes A's files from it).
+    await expect(findOpenSyncPr("fixture-token", scopeB)).resolves.toBeNull();
+
+    const prB = syncPr(2, `notcms/sync-${scopeB}-200`);
+    prList.mockResolvedValue({ data: [prB, prA] });
+
+    await expect(findOpenSyncPr("fixture-token", scopeA)).resolves.toEqual({
+      number: 1,
+      url: prA.html_url,
+      branch: prA.head.ref,
+    });
+    await expect(findOpenSyncPr("fixture-token", scopeB)).resolves.toEqual({
+      number: 2,
+      url: prB.html_url,
+      branch: prB.head.ref,
+    });
+  });
+
+  it("does not reuse a PR from an older Action version whose branch has no scope", async () => {
+    prList.mockResolvedValue({
+      data: [syncPr(3, "notcms/sync-1700000000000")],
+    });
+
+    await expect(findOpenSyncPr("fixture-token", scopeA)).resolves.toBeNull();
   });
 });
