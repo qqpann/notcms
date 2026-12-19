@@ -7,9 +7,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const cli = fileURLToPath(
-  new URL("../packages/notcms/dist/cli.cjs", import.meta.url)
-);
+// NOTCMS_CLI_PATH points the test at an installed package's CLI instead of
+// the workspace build (the minimum Node version job in CI uses it).
+const cli =
+  process.env.NOTCMS_CLI_PATH ??
+  fileURLToPath(new URL("../packages/notcms/dist/cli.cjs", import.meta.url));
 
 for (const mode of ["default files", "custom files", "existing environment"]) {
   test(`bundled CLI loads ${mode} and pulls a schema`, async () => {
