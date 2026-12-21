@@ -15,6 +15,48 @@ if (error) {
 }
 ```
 
+When the API answers with an error status, the error is a `NotCMSError`. It extends `Error` and adds these fields:
+
+| Field | Value |
+| --- | --- |
+| `status` | The HTTP status code, such as `404` |
+| `statusText` | The HTTP status text |
+| `body` | The response body: the parsed value when it is JSON, such as `{ error: "rate_limited" }`, otherwise the text |
+
+```typescript
+import { NotCMSError } from "notcms";
+
+const [post, error] = await nc.query.blog.get("page-id-123");
+
+if (error instanceof NotCMSError && error.status === 404) {
+  // Show your own "not found" page
+}
+```
+
+A failure without an HTTP response, such as a network error, is a plain `Error`.
+
+## Error Logging
+
+By default, the client also writes each error with `console.error`. Pass `onError` to change that:
+
+```typescript
+import { Client } from "notcms";
+import { schema } from "./notcms/schema";
+
+// Turn the logging off, for example when your app handles a 404 itself
+export const nc = new Client({ schema, onError: null });
+
+// Or send errors to your own logger
+export const ncWithLogger = new Client({
+  schema,
+  onError: (error) => {
+    console.warn("NotCMS request failed:", error.message);
+  },
+});
+```
+
+`onError` only changes the logging. Queries still return the error in the tuple.
+
 ## Rate Limits
 
 The content API (schema, list, and get) is rate limited to prevent abuse. The limits are the same on every plan.
