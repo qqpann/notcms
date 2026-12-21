@@ -62,7 +62,8 @@
               "en/usage/initializing-client",
               "en/usage/list",
               "en/usage/get",
-              "en/usage/errors-and-rate-limits"
+              "en/usage/errors-and-rate-limits",
+              "en/usage/dart-flutter"
             ]
           },
           {
@@ -98,7 +99,8 @@
               "ja/usage/initializing-client",
               "ja/usage/list",
               "ja/usage/get",
-              "ja/usage/errors-and-rate-limits"
+              "ja/usage/errors-and-rate-limits",
+              "ja/usage/dart-flutter"
             ]
           },
           {
