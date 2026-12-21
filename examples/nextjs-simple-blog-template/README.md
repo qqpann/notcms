@@ -68,6 +68,11 @@ pnpm dev
 Open http://localhost:3000/blog. Pages are regenerated at most every 10 seconds,
 so an edit in Notion appears after NotCMS syncs it.
 
+Run `npm run typecheck` to check types with the project's own TypeScript.
+`build:ci` and `scripts/build-ci.mjs` build the template against a mock API for
+the NotCMS repository's CI. Your project does not need them, so you can delete
+both.
+
 Commit git changes, push to GitHub, and deploy (to Vercel or your choice). Set
 `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` in your hosting provider's
 environment variables too.
