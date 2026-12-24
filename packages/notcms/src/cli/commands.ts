@@ -7,6 +7,7 @@ import dedent from "dedent";
 import { dumpConfig } from "./features/config.js";
 import type { DependencySetupResult } from "./features/dependency.js";
 import type { PullSchemaOptions, PullSchemaResult } from "./features/pull.js";
+import type { ImportWordPressReport } from "./features/wordpress/index.js";
 import type { Config, Credentials } from "./types.js";
 
 type LoginResult = {
@@ -105,6 +106,36 @@ export async function login(options: { write?: string } = {}) {
  */
 export async function pull(options: { check?: boolean } = {}) {
   await runPull({ check: options.check });
+}
+
+/**
+ * Import WordPress export files into a Notion database.
+ */
+export async function importWordPress(
+  files: string[],
+  options: {
+    dryRun?: boolean;
+    parent?: string;
+    database?: string;
+    title: string;
+    postTypes: string;
+    images: boolean;
+    path: string;
+    pagePath: string;
+    out: string;
+  }
+) {
+  const { importWordPress: run } = await import(
+    "./features/wordpress/index.js"
+  );
+  const report = await run({
+    ...options,
+    files,
+    postTypes: options.postTypes.split(",").map((type) => type.trim()),
+    onProgress: (message) => console.log(message),
+  });
+  printImportReport(report, options.out);
+  if (report.failed.length > 0) process.exitCode = 1;
 }
 
 function isNextProject() {
@@ -244,6 +275,60 @@ function printManualDependencyGuidance(
         borderStyle: "round",
       }
     )
+  );
+}
+
+function printImportReport(report: ImportWordPressReport, out: string) {
+  const { comments, postTypes, taxonomies } = report.notImported;
+  const skipped = [
+    ...Object.entries(postTypes).map(([type, count]) => `${type} (${count})`),
+    ...taxonomies.map((taxonomy) => `taxonomy ${taxonomy}`),
+    ...(comments > 0 ? [`comments (${comments})`] : []),
+  ];
+  const lines = [
+    `Posts and pages: ${report.posts} (${report.published} published)`,
+    `Images: ${report.images}`,
+    ...(report.dryRun
+      ? []
+      : [
+          `Imported now: ${report.imported}`,
+          `Already imported: ${report.alreadyImported}`,
+          `Failed: ${report.failed.length}`,
+        ]),
+    `Items to check: ${report.warnings.length}`,
+    `Redirects from old URLs: ${report.redirects}`,
+    ...(skipped.length > 0 ? [`Not imported: ${skipped.join(", ")}`] : []),
+    "",
+    `Details: ${path.join(out, "report.json")}, ${path.join(out, "redirects.json")}`,
+  ];
+  if (report.dryRun) {
+    lines.push("", "Nothing was written to Notion.");
+  } else if (report.failed.length > 0) {
+    lines.push(
+      "",
+      "Run the command again to retry only the failed posts, with this in place of --parent:",
+      `  --database ${report.databaseId}`
+    );
+  } else {
+    lines.push(
+      "",
+      `Next, add the Notion database in ${chalk.blue("https://dash.notcms.com")}, sync it, and run:`,
+      "",
+      `  ${chalk.blue("$ npx notcms pull")}`
+    );
+  }
+  const failed = report.failed.length > 0;
+  console.log(
+    boxen(lines.join("\n"), {
+      padding: 1,
+      title: failed
+        ? "[ Import incomplete ]"
+        : report.dryRun
+          ? "[ Dry run ]"
+          : "[ Success ]",
+      borderColor: failed ? "yellow" : report.dryRun ? "blue" : "green",
+      borderStyle: "round",
+    })
   );
 }
 
