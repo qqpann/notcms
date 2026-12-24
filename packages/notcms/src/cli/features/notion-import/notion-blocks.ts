@@ -65,7 +65,10 @@ function toPendingBlock(
     case "text":
       return {
         request: {
-          [block.type]: { rich_text: block.richText },
+          [block.type]: {
+            rich_text: block.richText,
+            ...(block.checked === undefined ? {} : { checked: block.checked }),
+          },
         } as unknown as BlockObjectRequest,
         children: block.children.map((child) => toPendingBlock(child, uploads)),
       };

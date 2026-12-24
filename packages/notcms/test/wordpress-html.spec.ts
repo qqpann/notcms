@@ -1,9 +1,11 @@
 import {
   type ContentBlock,
-  type ConversionContext,
-  convertHtml,
   type RichText,
   splitText,
+} from "../src/cli/features/notion-import/html.js";
+import {
+  type ConversionContext,
+  convertHtml,
 } from "../src/cli/features/wordpress/html.js";
 
 /** Write rich text compactly: `text`, `text{bold}`, or `text(url)`. */

@@ -1,18 +1,17 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Client, LogLevel } from "@notionhq/client";
-import { getEnv } from "../../../utils/env.js";
-import { type ConversionWarning, convertHtml, type RichText } from "./html.js";
+import type { RichText } from "../notion-import/html.js";
 import {
-  createTarget,
+  allImageUrls,
+  assertTargetOptions,
+  createNotionClient,
   errorMessage,
-  type ImportPost,
-  importPost,
-  isFatal,
-  parseNotionId,
-  resumeTarget,
-} from "./importer.js";
-import { imageUrls } from "./notion-blocks.js";
+  importPages,
+  openTarget,
+} from "../notion-import/importer.js";
+import { downloadImage } from "../notion-import/media.js";
+import { type ConversionWarning, convertHtml } from "./html.js";
+import { type ImportPost, toImportItem, wordpressFormat } from "./page.js";
 import { createRedirect, type Redirect } from "./redirects.js";
 import {
   parseWordPressExport,
@@ -20,7 +19,6 @@ import {
   type WordPressPost,
 } from "./wxr.js";
 
-const NOTION_VERSION = "2026-03-11";
 const SKIPPED_STATUSES = new Set(["auto-draft", "inherit", "trash"]);
 /** WordPress stores its own configuration as posts of these types. */
 const INTERNAL_TYPES = new Set([
@@ -197,34 +195,11 @@ function duplicateSlugWarnings(posts: WordPressPost[]): PostWarning[] {
   });
 }
 
-function createNotionClient(): Client {
-  const auth = getEnv("NOTION_TOKEN");
-  if (!auth) {
-    throw new Error(
-      "NOTION_TOKEN is required. Create a personal access token at https://www.notion.so/developers/tokens and add it to .env.local, or run with --dry-run first."
-    );
-  }
-  return new Client({
-    auth,
-    baseUrl: getEnv("NOTION_API_HOST") || undefined,
-    notionVersion: NOTION_VERSION,
-    // The importer reports failures itself.
-    logLevel: LogLevel.ERROR,
-    logger: () => {},
-    // Large sites hit the rate limit often, and Notion says how long to wait.
-    retry: { maxRetries: 8 },
-  });
-}
-
 export async function importWordPress(
   options: ImportWordPressOptions
 ): Promise<ImportWordPressReport> {
   const { onProgress = () => {} } = options;
-  if (!options.dryRun && !options.parent === !options.database) {
-    throw new Error(
-      "Pass --parent with the Notion page to create the database in, or --database to continue an earlier import. Use --dry-run to only check the export."
-    );
-  }
+  if (!options.dryRun) assertTargetOptions(options);
   const data = parseWordPressExport(
     await Promise.all(options.files.map((file) => readFile(file, "utf-8")))
   );
@@ -248,22 +223,17 @@ export async function importWordPress(
     otherTypes[type] = (otherTypes[type] ?? 0) + 1;
   }
 
-  const prepared = selected.map((source) => ({
-    source,
-    ...preparePost(source, data),
-  }));
+  const prepared = selected.map((source) => {
+    const { post, warnings } = preparePost(source, data);
+    return { source, post, warnings, ...toImportItem(post) };
+  });
   const report: ImportWordPressReport = {
     dryRun: options.dryRun ?? false,
     databaseId: null,
     databaseUrl: null,
     posts: prepared.length,
     published: prepared.filter(({ post }) => post.published).length,
-    images: new Set(
-      prepared.flatMap(({ post }) => [
-        ...(post.thumbnailUrl ? [post.thumbnailUrl] : []),
-        ...imageUrls(post.blocks),
-      ])
-    ).size,
+    images: new Set(prepared.flatMap((item) => [...allImageUrls(item)])).size,
     imported: 0,
     alreadyImported: 0,
     failed: [],
@@ -291,42 +261,34 @@ export async function importWordPress(
   try {
     if (!options.dryRun) {
       const notion = createNotionClient();
-      const target = options.database
-        ? await resumeTarget(notion, parseNotionId(options.database))
-        : await createTarget(
-            notion,
-            parseNotionId(options.parent ?? ""),
-            options.title ?? "Blog"
-          );
+      const target = await openTarget(notion, wordpressFormat, options);
       report.databaseId = target.databaseId;
       report.databaseUrl = target.url;
       onProgress(`Notion database: ${target.url}`);
 
-      for (const [index, { post }] of prepared.entries()) {
-        const label = `[${index + 1}/${prepared.length}] ${post.title || "(untitled)"}`;
-        const existing = target.existing.get(post.wordpressId);
-        if (existing) {
-          pageIds.set(post.wordpressId, existing);
-          report.alreadyImported++;
-          onProgress(`${label}: already imported`);
-          continue;
-        }
-        const entry = { wordpressId: post.wordpressId, title: post.title };
-        try {
-          const pageId = await importPost(notion, target, post, {
-            uploadImages: options.images,
-            onWarning: (message) => report.warnings.push({ ...entry, message }),
-          });
-          pageIds.set(post.wordpressId, pageId);
-          report.imported++;
-          onProgress(label);
-        } catch (error) {
-          const message = errorMessage(error);
-          report.failed.push({ ...entry, message });
-          onProgress(`${label}: failed: ${message}`);
-          if (isFatal(error)) throw error;
-        }
-      }
+      await importPages(notion, target, prepared, {
+        loadImage: (url) => (options.images ? downloadImage(url) : null),
+        onImageError: ({ post }, url, error) =>
+          report.warnings.push({
+            wordpressId: post.wordpressId,
+            title: post.title,
+            message: `${url} still points to WordPress: ${errorMessage(error)}`,
+          }),
+        onOutcome({ post }, outcome) {
+          if (outcome.status === "failed") {
+            report.failed.push({
+              wordpressId: post.wordpressId,
+              title: post.title,
+              message: outcome.message,
+            });
+            return;
+          }
+          pageIds.set(post.wordpressId, outcome.pageId);
+          if (outcome.status === "imported") report.imported++;
+          else report.alreadyImported++;
+        },
+        onProgress,
+      });
     }
   } finally {
     // Keep the results of the finished posts when the import stops early.
