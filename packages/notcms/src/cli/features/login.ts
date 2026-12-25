@@ -222,6 +222,14 @@ async function pollForCredentials(
       );
       continue;
     }
+    // A temporary failure in the API (503) says nothing about the approval.
+    if (response.status >= 500) {
+      intervalSeconds = Math.min(
+        intervalSeconds * 2,
+        MAX_POLL_INTERVAL_SECONDS
+      );
+      continue;
+    }
 
     let data: unknown;
     try {
