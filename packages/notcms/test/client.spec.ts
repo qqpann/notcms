@@ -233,6 +233,168 @@ describe("DatabaseHandler", () => {
     ).toEqual({ id: { in: [] } });
   });
 
+  it("limits a list to the first pages in one request", async () => {
+    const response = jsonResponse({ data: [page("p1")], nextCursor: "c1" });
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await createClient().query.abc.list({ limit: 1 })).toEqual([
+      [page("p1")],
+      null,
+      response,
+    ]);
+    expect(requestedParams(fetchMock)).toEqual([{ limit: "1" }]);
+  });
+
+  it("paginates with the returned cursor and the same query", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ data: [page("p1")], nextCursor: "c1" })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ data: [page("p2")], nextCursor: null })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const { abc } = createClient().query;
+    const query = {
+      where: { slug: "a" },
+      sort: { publishedAt: "desc" },
+      include: ["content"],
+      limit: 1,
+    } as const;
+
+    const [first] = await abc.paginate(query);
+    expect(first).toEqual({ pages: [page("p1")], nextCursor: "c1" });
+    const [second] = await abc.paginate({
+      ...query,
+      cursor: first?.nextCursor,
+    });
+    expect(second).toEqual({ pages: [page("p2")], nextCursor: null });
+
+    const params = {
+      filter: '{"slug":"a"}',
+      sort: '{"publishedAt":"desc"}',
+      include: "content",
+      limit: "1",
+    };
+    expect(requestedParams(fetchMock)).toEqual([
+      params,
+      { ...params, cursor: "c1" },
+    ]);
+  });
+
+  it("starts from the first page and reads 100 pages by default when paginating", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ data: [], nextCursor: null })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await createClient().query.abc.paginate();
+    await createClient().query.abc.paginate({ cursor: null });
+    expect(requestedParams(fetchMock)).toEqual([
+      { limit: "100" },
+      { limit: "100" },
+    ]);
+  });
+
+  it("returns an error instead of ending early when the API sends no cursor", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = jsonResponse({ data: [page("p1")] });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+    const [data, error, actualResponse] =
+      await createClient().query.abc.paginate();
+    expect(data).toBeUndefined();
+    expect(error?.message).toMatch(/has no nextCursor/);
+    expect(actualResponse).toBe(response);
+  });
+
+  describe("list in batches", () => {
+    /** An API with pages p1 to p5 whose cursor is the index to continue from. */
+    function stubPagedApi() {
+      const ids = ["p1", "p2", "p3", "p4", "p5"];
+      const fetchMock = vi.fn(async (input: string) => {
+        const params = new URL(input).searchParams;
+        const start = Number(params.get("cursor") ?? 0);
+        const end = start + Number(params.get("limit"));
+        return jsonResponse({
+          data: ids.slice(start, end).map(page),
+          nextCursor: end < ids.length ? String(end) : null,
+        });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    }
+
+    it("returns every page in order from several requests", async () => {
+      const fetchMock = stubPagedApi();
+      const [pages, error, response] = await createClient().query.abc.list({
+        include: ["content"],
+        batchSize: 2,
+      });
+
+      expect(pages?.map(({ id }) => id)).toEqual([
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5",
+      ]);
+      expect(error).toBeNull();
+      expect(response).toBe(await fetchMock.mock.results[2].value);
+      expect(requestedParams(fetchMock)).toEqual([
+        { include: "content", limit: "2" },
+        { include: "content", limit: "2", cursor: "2" },
+        { include: "content", limit: "2", cursor: "4" },
+      ]);
+    });
+
+    it("stops at the limit without requesting more pages than needed", async () => {
+      const fetchMock = stubPagedApi();
+      const [pages] = await createClient().query.abc.list({
+        limit: 3,
+        batchSize: 2,
+      });
+
+      expect(pages?.map(({ id }) => id)).toEqual(["p1", "p2", "p3"]);
+      expect(requestedParams(fetchMock)).toEqual([
+        { limit: "2" },
+        { limit: "1", cursor: "2" },
+      ]);
+    });
+
+    it("returns the failed response instead of a partial list", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const failed = new Response("Unavailable", { status: 503 });
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            jsonResponse({ data: [page("p1")], nextCursor: "c1" })
+          )
+          .mockResolvedValueOnce(failed)
+      );
+      const [pages, error, response] = await createClient().query.abc.list({
+        batchSize: 1,
+      });
+
+      expect(pages).toBeUndefined();
+      expect(error?.message).toContain("503");
+      expect(response).toBe(failed);
+    });
+  });
+
+  function page(id: string) {
+    return { id, title: id, properties: {} };
+  }
+
+  function requestedParams(fetchMock: ReturnType<typeof vi.fn>) {
+    return fetchMock.mock.calls.map(([url]) =>
+      Object.fromEntries(new URL(url).searchParams)
+    );
+  }
+
   it("gets the first server-ordered match with content in one request", async () => {
     const page = {
       id: "p2",

@@ -74,17 +74,23 @@ export function apiFetch(
   return fetch(url.toString(), { method, headers, body, signal });
 }
 
+/** The JSON body of a successful content API response. */
+export type ApiBody<T> = {
+  data: T;
+  /** Sent by page lists requested with `limit`. */
+  nextCursor?: string | null;
+};
+
 /**
- * Read the `data` field of a successful content API response. Throws with the
- * status and response body when the response is not OK.
+ * Read the body of a successful content API response. Throws with the status
+ * and response body when the response is not OK.
  */
-export async function readApiData<T>(response: Response): Promise<T> {
+export async function readApiBody<T>(response: Response): Promise<ApiBody<T>> {
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(
       `Failed to fetch data. [${response.status} ${response.statusText}]: ${errorText}`
     );
   }
-  const { data } = (await response.json()) as { data: T };
-  return data;
+  return (await response.json()) as ApiBody<T>;
 }

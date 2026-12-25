@@ -90,7 +90,74 @@ for (const post of posts) {
 The result is typed as pages with `content`, the same shape as `get()`. Content
 comes from the synchronized copy, like the rest of the list response. Large
 databases return large responses; combine `include` with `where` or
-`id: { in: [...] }` to fetch only what you need.
+`id: { in: [...] }` to fetch only what you need, or pass
+[`batchSize`](#read-a-large-list) to fetch everything in several requests.
+
+## Limit the number of pages
+
+`limit` returns at most that many pages, counted after `where` and `sort`:
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+const [latest, error] = await nc.query.blog.list({
+  where: { published: true },
+  limit: 5,
+});
+```
+
+<Note>
+`limit`, `batchSize` and `paginate` are available in NotCMS 1.2.0 and later.
+</Note>
+
+## Read a large list
+
+`list()` fetches every matching page in one request. With the content of many
+pages, that response can become too large, and the API answers with HTTP 400 and
+`Too much content for one response`. Pass `batchSize` to fetch the same list in
+several requests:
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+const [posts, error] = await nc.query.blog.list({
+  include: ["content"],
+  batchSize: 100,
+});
+if (error) throw error;
+```
+
+The result is the same as without `batchSize`. If one of the requests fails, you
+get the error and no partial list. Each request counts toward the
+[rate limit](/en/usage/errors-and-rate-limits).
+
+## Load more pages later
+
+Use `paginate` when a visitor asks for more pages, such as with a "load more"
+button. It returns one batch and the cursor of the next one:
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+export async function loadPosts(cursor: string | null) {
+  const [batch, error] = await nc.query.blog.paginate({
+    where: { published: true },
+    limit: 20,
+    cursor,
+  });
+  if (error) throw error;
+  return batch; // { pages, nextCursor }
+}
+```
+
+Start with `null`, and pass `nextCursor` back for the next batch. It is `null`
+after the last page. Keep `where`, `sort` and `include` the same between calls.
+Pages added or removed in the meantime do not make the remaining pages repeat or
+go missing. A page whose sort value changes in the meantime can move across the
+boundary. Do not store cursors; their format can change.
 
 ## Retrieve related pages by ID
 
