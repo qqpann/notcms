@@ -1,7 +1,7 @@
 import { config } from "@dotenvx/dotenvx";
 import chalk from "chalk";
 import { Command, Option } from "commander";
-import { init, login, pull } from "./commands.js";
+import { importWordPress, init, login, pull } from "./commands.js";
 
 const DEFAULT_ENV_FILES = [".env", ".env.local", ".dev.vars"];
 
@@ -82,6 +82,56 @@ export function createProgram(version: string): Command {
       "Check if the local schema is up to date without writing (for CI/CD)"
     )
     .action(pull);
+  program
+    .command("import")
+    .description("Import content from another CMS into a Notion database")
+    .command("wordpress")
+    .description(
+      "Import the posts of a WordPress export file (Tools > Export) into Notion"
+    )
+    .argument("<files...>", "WordPress export files (.xml)")
+    .option("--dry-run", "Check the export without writing to Notion")
+    .option(
+      "--parent <PAGE>",
+      "URL or ID of the Notion page to create the database in"
+    )
+    .option(
+      "--database <DATABASE>",
+      "URL or ID of the database of an earlier import to continue"
+    )
+    .option("--title <TITLE>", "Title of the new Notion database", "Blog")
+    .option(
+      "--post-types <TYPES>",
+      "Comma-separated WordPress post types to import",
+      "post,page"
+    )
+    .option("--no-images", "Link to the images on WordPress, without copying")
+    .option(
+      "--path <PATTERN>",
+      "URL of a post on the new site, with {slug}, {id}, or {type}",
+      "/blog/{slug}"
+    )
+    .option(
+      "--page-path <PATTERN>",
+      "URL of a WordPress page on the new site",
+      "/{slug}"
+    )
+    .option(
+      "--out <DIR>",
+      "Directory for report.json and redirects.json",
+      "wordpress-import"
+    )
+    .addHelpText(
+      "after",
+      [
+        "",
+        "Credentials:",
+        "  NOTION_TOKEN is read from the environment or the env files. Create a",
+        "  personal access token at https://www.notion.so/developers/tokens.",
+        "  It is not needed with --dry-run.",
+      ].join("\n")
+    )
+    .action(importWordPress);
 
   return program;
 }

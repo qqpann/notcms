@@ -1,0 +1,156 @@
+---
+title: Migrate from WordPress
+description: Move WordPress posts, pages and images into a Notion database and keep your old URLs working
+---
+
+`notcms import wordpress` reads a WordPress export file and creates a Notion
+database with your posts. NotCMS then serves that database like any other.
+
+<Note>Available from `notcms` 1.2.0.</Note>
+
+## What changes when you leave WordPress
+
+WordPress stores the content and renders the site. With NotCMS, you write in
+Notion and your own site (Next.js, Astro and so on) renders the content.
+
+| In WordPress | With NotCMS | Moved by the import |
+| --- | --- | --- |
+| Posts and pages | Pages in a Notion database | Yes |
+| Images in posts, featured images | Copied to Notion, served by NotCMS | Yes |
+| Categories, tags, author, excerpt, dates | Notion properties | Yes |
+| Yoast SEO and Rank Math title and description | Notion properties | Yes, unless they use variables |
+| Permalinks | Routes in your site | A list of redirects |
+| Custom post types | Pages in a Notion database | With `--post-types` |
+| Custom fields, other taxonomies | Notion properties you add | No |
+| Shortcodes, blocks such as Latest Posts | Components in your site | No, listed in the report |
+| Theme, menus, widgets | Your site's code | No |
+| Comments, forms, search, membership | Another service or your own code | No |
+
+## 1. Export and check your content
+
+In the WordPress admin, open **Tools > Export**, choose **All content**, and
+download the file. Then run a dry run. It needs no account and writes nothing to
+Notion:
+
+```bash
+npx notcms import wordpress export.xml --dry-run
+```
+
+It prints the number of posts and images, and writes two files to
+`wordpress-import/`:
+
+- `report.json` lists what needs your attention, such as shortcodes, for each post.
+- `redirects.json` maps old URLs to new ones.
+
+If your host splits the export into several files, pass all of them at once.
+
+## 2. Import into Notion
+
+1. Create a [Notion personal access token](https://www.notion.so/developers/tokens)
+   and add it to `.env.local` as `NOTION_TOKEN`. The token can read and change
+   everything you can in Notion, so choose a short expiration and delete it
+   after the migration.
+2. Create a Notion page to hold the database, and copy its URL.
+3. Run the import while the WordPress site is still online, because the images
+   are downloaded from it:
+
+```bash
+npx notcms import wordpress export.xml --parent "https://www.notion.so/..."
+```
+
+If some posts fail or you stop the import, run it again with `--database` and
+the URL of the new Notion database in place of `--parent`. Finished posts are
+skipped, so your edits to them are kept.
+
+The import sets these properties:
+
+| Property | Type | Value |
+| --- | --- | --- |
+| `title` | title | Post title |
+| `slug` | rich_text | WordPress slug |
+| `published` | checkbox | On only for published posts without a password |
+| `published_at`, `modified_at` | date | Dates in UTC |
+| `type` | select | `post`, `page` or a custom post type |
+| `categories`, `tags` | multi_select | Names, without commas |
+| `author` | select | Display name |
+| `excerpt` | rich_text | Excerpt |
+| `thumbnail` | files | Featured image |
+| `seo_title`, `seo_description` | rich_text | From Yoast SEO or Rank Math |
+| `wordpress_url`, `wordpress_id` | url, number | Used to continue an import |
+
+Drafts, private, scheduled and password-protected posts are imported with
+`published` off. NotCMS returns every page in the database, so filter by
+`published` in your site.
+
+## 3. Connect NotCMS
+
+Add the database in the [dashboard](https://dash.notcms.com), sync it, and
+generate the schema:
+
+```bash
+npx notcms init
+```
+
+Then look up a post by its slug:
+
+```typescript
+import { nc } from "./notcms/schema";
+
+export async function getPost(slug: string) {
+  const [post, error] = await nc.query.blog.getFirst({
+    where: { slug: { equals: slug }, published: true },
+  });
+  if (error) throw error;
+  return post;
+}
+```
+
+A post and a page can have the same slug. If the report lists duplicates, also
+filter by `type`.
+
+## 4. Keep your old URLs
+
+`redirects.json` uses the format of Next.js:
+
+```js
+// next.config.mjs
+import redirects from "./wordpress-import/redirects.json" with { type: "json" };
+
+export default {
+  async redirects() {
+    return redirects;
+  },
+};
+```
+
+Posts go to `/blog/{slug}` and pages to `/{slug}`. If your routes differ, set
+`--path` and `--page-path`. Use `{id}` for routes based on the Notion page ID.
+You can create the file again at any time with `--dry-run`, except when a
+pattern contains `{id}`, which needs `--database`.
+
+Before you switch the domain, check a few old URLs, and redirect category, tag
+and feed URLs yourself if they get traffic.
+
+## 5. Before you shut WordPress down
+
+Go through `report.json`. These items still depend on WordPress:
+
+- Images that could not be copied, for example because the file was missing,
+  over 20 MB or an SVG. Notion's free plan limits files to 5 MB.
+- Videos, audio, and links to other files such as PDFs, which are not copied.
+
+Copied images count toward the image storage of your [NotCMS plan](https://www.notcms.com/pricing).
+
+## Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `--dry-run` | Check the export without writing to Notion | |
+| `--parent <PAGE>` | Notion page to create the database in | |
+| `--database <DATABASE>` | Database of an earlier import to continue | |
+| `--title <TITLE>` | Title of the new database | `Blog` |
+| `--post-types <TYPES>` | Comma-separated post types | `post,page` |
+| `--no-images` | Link to the images on WordPress, without copying | |
+| `--path <PATTERN>` | New URL of posts, with `{slug}`, `{id}` or `{type}` | `/blog/{slug}` |
+| `--page-path <PATTERN>` | New URL of pages | `/{slug}` |
+| `--out <DIR>` | Directory for the two files | `wordpress-import` |

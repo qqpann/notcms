@@ -57,6 +57,24 @@ describe("CLI help", () => {
     }
   );
 
+  it("documents the credentials of the WordPress import", () => {
+    const command = findCommand(
+      findCommand(createProgram("1.2.3"), "import"),
+      "wordpress"
+    );
+    let help = "";
+    command.configureOutput({
+      writeOut: (text) => {
+        help += text;
+      },
+    });
+    command.outputHelp();
+
+    expect(help).toContain("NOTION_TOKEN");
+    expect(help).toContain("--dry-run");
+    expect(help).toContain("--env <PATH>");
+  });
+
   it("keeps the default env files as a list marked as the default", () => {
     const program = createProgram("1.2.3");
 
