@@ -106,6 +106,19 @@ test("rewrites URLs", () => {
   assert.match(html("[a](https://a.com/)", { resolveUrl }), /"https:\/\/a.com/);
 });
 
+test("renders toggles in list items and titles with a line break", () => {
+  for (const marker of ["-", "1."]) {
+    // NotCMS indents the children of a list item by four spaces.
+    const output = html(
+      `${marker} item\n\n    <details>\n    <summary>one\n    two</summary>\n    **body**\n    \n    - x\n        - y\n    </details>\n    \n    \n\n${marker} next\n`
+    );
+    assert.match(output, /<summary>one<br>\s*two<\/summary><p>/, marker);
+    assert.match(output, /<strong>body<\/strong><\/p>\s*<ul>/, marker);
+    assert.match(output, /<li>x\s*<ul>\s*<li>y<\/li>/, marker);
+    assert.doesNotMatch(output, /&lt;/, marker);
+  }
+});
+
 test("replaces images, also inside a toggle", () => {
   const content =
     "![Two cats](https://a.com/1.png)\n\n<details>\n<summary>Q</summary>\n![](https://a.com/2.png)\n</details>";

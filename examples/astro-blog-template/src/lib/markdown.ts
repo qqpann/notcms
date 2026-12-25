@@ -61,30 +61,43 @@ export function safeUrl(href: string): string | null {
 const toggle = {
   name: "toggle",
   level: "block" as const,
-  start: (source: string) => source.match(/^<details>$/m)?.index,
+  start: (source: string) => source.match(/^ {0,3}<details>$/m)?.index,
   tokenizer(
     this: {
       lexer: {
         blockTokens(source: string): Token[];
         inlineTokens(source: string): Token[];
+        state: { top: boolean };
       };
     },
     source: string
   ) {
-    const open = /^<details>\n<summary>(.*)<\/summary>\n/.exec(source);
+    // Inside a list item, a toggle keeps up to three spaces of indentation.
+    const open = /^( {0,3})<details>\n *<summary>([\s\S]*?)<\/summary>\n/.exec(
+      source
+    );
     if (!open) return undefined;
+    const [{ length: bodyStart }, indent, summary] = open;
     // Toggles can be nested, so find the closing tag at the same level.
-    const tags = /^[ ]*<(\/?)details>$/gm;
-    tags.lastIndex = open[0].length;
+    const tags = /^ *<(\/?)details>$/gm;
+    tags.lastIndex = bodyStart;
     let level = 1;
     for (let tag = tags.exec(source); tag; tag = tags.exec(source)) {
       level += tag[1] ? -1 : 1;
       if (level > 0) continue;
+      const body = source
+        .slice(bodyStart, tag.index)
+        .replace(new RegExp(`^${indent}`, "gm"), "");
+      // marked only creates paragraphs at the top level, not in a list item.
+      const { top } = this.lexer.state;
+      this.lexer.state.top = true;
+      const tokens = this.lexer.blockTokens(body);
+      this.lexer.state.top = top;
       return {
         type: "toggle",
         raw: source.slice(0, tags.lastIndex),
-        summary: this.lexer.inlineTokens(open[1]),
-        tokens: this.lexer.blockTokens(source.slice(open[0].length, tag.index)),
+        summary: this.lexer.inlineTokens(summary),
+        tokens,
       };
     }
     return undefined;
