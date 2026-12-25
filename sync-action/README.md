@@ -98,7 +98,7 @@ file_path: "docs/{title}-{id}.md"
 - If any placeholder resolves to an empty value, the page is skipped with a warning
 - If two different pages resolve to the same file (for example the titles `Team FAQ` and `Team-FAQ`, or two pages with the same title), the run fails before writing any file and lists both pages. Add `{id}` or a unique slug property to `file_path`
 - Files are only written when content has actually changed
-- In PR modes, an existing open NotCMS sync PR is reused. If the generated content already matches that PR, no new commit or PR is created. Generated files that were previously added to that PR are removed when their NotCMS page disappears or moves to a new path.
+- In PR modes, an existing open NotCMS sync PR from the same configuration (the same `workspace_id` and `file_path`) is reused. Its branch is named `notcms/sync-<scope>-<timestamp>`, where `<scope>` is a hash of those two inputs, so a repository can run the Action for several workspaces or output paths without one run changing another's PR. Sync PRs opened by versions before this change have no scope in the branch name and are not reused: close them after the first new PR opens. If the generated content already matches that PR, no new commit or PR is created. Generated files that were previously added to that PR are removed when their NotCMS page disappears or moves to a new path.
 
 ## Generated File Format
 
