@@ -1,120 +1,226 @@
 ---
 title: Astro integration
-description: Write articles in Notion and build your own blog with Astro
+description: Build a blog list and article pages in Astro from your Notion database
 ---
 
-[Astro](https://docs.astro.build/en/concepts/why-astro/) is a web framework for
-content-focused sites such as blogs and documentation. It serves articles as HTML,
-so you can build a fast site without running lots of JavaScript in the browser.
+This guide adds two pages to an [Astro](https://docs.astro.build/en/concepts/why-astro/)
+project: a list of published posts at `/blog` and an article page at `/blog/[id]`.
+Copy each file, replace the names with your own, and you have a working blog.
 
-If you want to write in Notion while choosing your own site's design and URLs,
-Astro and NotCMS work together for that workflow. NotCMS lets you fetch your
-Notion articles and display them in pages built with Astro. Writers can keep
-editing in Notion, while developers control the site's appearance and features.
+Before you start, finish steps 1 and 2 of the [quickstart](/en/quickstart) in your
+project, so that `src/notcms/schema.ts` and `.env.local` exist.
 
-This guide walks through turning Notion articles into a blog with a list and
-individual article pages. To try it from a new project, follow the
-[Astro example setup](https://github.com/qqpann/notcms/tree/main/examples/astro).
+The code calls the database `blog` and reads a `published` checkbox. Use the names
+in your generated schema, for example `nc.query.Blog` and `Published`.
 
-## How articles reach your site
+## 1. Load the credentials
 
-By default, Astro uses static generation: it creates HTML for each page at build
-time. This blog fetches articles from NotCMS during that build. Readers receive
-the resulting HTML, without a new content request for every visit.
+The CLI saves your credentials to `.env.local`. `astro dev` does not put that file
+in `process.env`, where the NotCMS client looks for them, so load it in
+`astro.config.mjs`:
 
-Publishing an update takes three steps:
+```js
+// astro.config.mjs
+import { existsSync } from "node:fs";
+import { defineConfig } from "astro/config";
 
-1. Write or edit an article in Notion.
-2. Synchronize the change to NotCMS.
-3. Build and deploy the Astro site.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-Unpublishing an article also requires a rebuild and deployment to remove it from
-the site. A later section covers updates without waiting for a build.
-
-## Create the article list
-
-First, choose which articles to publish from your Notion database. A checkbox
-called `published`, for example, lets you show only articles you have checked.
-
-The `nc` client below is generated during [NotCMS setup](/en/cli-commands/init)
-and lets you fetch articles. The examples call the synchronized database `blog`;
-replace it with your own database name. Place this code in an `.astro` file's
-frontmatter, the section between the opening `---` markers.
-
-```ts
-const [posts, error] = await nc.query.blog.list({
-  where: { published: true },
-});
-if (error) throw error;
+export default defineConfig({});
 ```
 
-Loop over `posts` in your Astro template to display the article list. Use
-`post.title` for the title and `post.id` to link to its detail page.
+If your config already has options, keep them and add the first `import` and the
+`if` line. Values already set by your host take precedence over the file.
 
-## Create individual article pages
+## 2. Install a Markdown renderer
 
-Next, create a page for reading each article. A file at
-`src/pages/blog/[id].astro` can produce a URL like `/blog/article-id` for each
-article. `getStaticPaths` tells Astro which URLs to build by returning the IDs
-from your published article list:
+NotCMS returns the page body as Markdown. This guide converts it with
+[marked](https://marked.js.org/) and removes unsafe HTML with
+[sanitize-html](https://github.com/apostrophecms/sanitize-html).
 
-```ts
-export async function getStaticPaths() {
-  const [posts, error] = await nc.query.blog.list({ where: { published: true } });
-  if (error) throw error;
-  return posts.map((post) => ({ params: { id: post.id } }));
+```bash
+npm install marked sanitize-html
+npm install --save-dev @types/sanitize-html
+```
+
+```typescript
+// src/lib/markdown.ts
+import { marked } from "marked";
+import sanitizeHtml from "sanitize-html";
+
+const { allowedAttributes, allowedTags } = sanitizeHtml.defaults;
+
+export async function renderMarkdown(markdown: string) {
+  return sanitizeHtml(await marked.parse(markdown), {
+    // Images, strikethrough, toggles, and to-do lists from Notion.
+    allowedTags: [...allowedTags, "img", "del", "details", "summary", "input"],
+    allowedAttributes: {
+      ...allowedAttributes,
+      input: ["type", "checked", "disabled"],
+    },
+  });
 }
 ```
 
-Inside `src/pages/blog/[id].astro`, use that ID to fetch the page and its body:
+## 3. Fetch published posts
 
-```ts
-const [post, error] = await nc.query.blog.get(Astro.params.id!);
-if (error) throw error;
+{/* docs-check */}
+```typescript
+// src/lib/posts.ts
+import { nc } from "../notcms/schema";
+
+export async function getPublishedPosts() {
+  const [posts, error] = await nc.query.blog.list({
+    where: { published: true },
+    include: ["content"],
+  });
+  if (error) throw error;
+  return posts;
+}
 ```
 
-Recheck publication before rendering the detail page: content can change between
-the list and detail requests. In a static build, let an API failure stop the build
-rather than publishing an incomplete site.
+`include: ["content"]` returns every body in one request, so the build does not
+need another request for each article.
 
-## Render the body and images
+## 4. Show the list
 
-`post.content` contains Markdown. Choose a Markdown renderer for your site and
-sanitize any HTML it produces. The complete example displays escaped text so
-that content fetching can be tried without choosing a renderer.
+```astro
+---
+// src/pages/blog/index.astro
+import { getPublishedPosts } from "../../lib/posts";
 
-Add a Files & media property called `cover` in Notion to fetch cover images too.
-Here is how to display the first image:
+const posts = await getPublishedPosts();
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Blog</title>
+  </head>
+  <body>
+    <h1>Blog</h1>
+    {posts.length === 0 && <p>No published posts yet.</p>}
+    <ul>
+      {posts.map((post) => (
+        <li><a href={`/blog/${post.id}`}>{post.title}</a></li>
+      ))}
+    </ul>
+  </body>
+</html>
+```
+
+The page title and ID are top-level fields. Properties you defined in Notion are
+under `post.properties`.
+
+## 5. Show the article
+
+`getStaticPaths` tells Astro which pages to build. Only published posts get a page.
+
+```astro
+---
+// src/pages/blog/[id].astro
+import { renderMarkdown } from "../../lib/markdown";
+import { getPublishedPosts } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const body = await renderMarkdown(post.content);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{post.title}</title>
+  </head>
+  <body>
+    <a href="/blog">All posts</a>
+    <article>
+      <h1>{post.title}</h1>
+      <Fragment set:html={body} />
+    </article>
+  </body>
+</html>
+```
+
+To show a cover image, add a Files & media property called `cover` in Notion, run
+`npx notcms pull`, and add this above the title:
 
 ```astro
 {post.properties.cover?.[0] && (
-  <img src={post.properties.cover[0]} alt={post.title} />
+  <img src={post.properties.cover[0]} alt="" />
 )}
 ```
 
-Use these URLs with Astro's image tools if you need optimization. Image processing
-is a site-level choice; the SDK does not require a particular renderer or layout.
+## 6. Open the page
 
-## Update articles without waiting for a build
+Run `npm run dev` and open `http://localhost:4321/blog`.
 
-On-demand rendering fetches articles from NotCMS on each visit. Once a change is
-synchronized to NotCMS, it can appear without rebuilding the entire site. This
-requires an [Astro adapter](https://docs.astro.build/en/guides/on-demand-rendering/)
-for your deployment host.
+- **`secretKey is required`:** add the lines from [step 1](#1-load-the-credentials)
+  and restart `npm run dev`.
+- **The list is empty:** check the `published` box on a page in Notion, and wait
+  for the next sync. The dashboard shows when the last sync finished.
+- **A new article is not found, or an edit is missing from it:** `npm run dev` fetches
+  the article pages once. Restart it.
 
-For a URL like `/blog/hello-world`, you can use a Text property called `slug` and
-find the article with `getFirst({ where: { slug, published: true } })`.
-See [fetching one page](/en/usage/get) for details.
+## Publish your site
 
-<Accordion title="Publishing and deployment considerations">
-  - Keep credentials on the server. Static generation needs them in the build environment; on-demand rendering also needs them in the deployed runtime. See [environment variables](https://docs.astro.build/en/guides/environment-variables/) and the example.
-  - Apply publication rules to both list and detail pages. Filters do not restrict what the workspace key can read. Synchronize only content intended for its consumers. Media URLs are public.
-  - Keep slugs unique and provide redirects from old URLs when they change.
-  - For on-demand pages, treat a missing article as a 404 and an API failure as a service error.
-</Accordion>
+By default, Astro creates the HTML for each page when you build the site. Set
+`NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` in your host's build environment, use
+`npm run build` as the build command, and publish the `dist` folder.
 
-## When you change Notion properties
+An edit in Notion reaches your site after NotCMS syncs it and you build the site
+again. The same applies when you unpublish an article. A deploy hook that runs on
+a schedule can do this for you. If NotCMS returns an error, the build stops and the
+published site stays as it is.
 
-After changing Notion properties, wait for synchronization, then run
-`npx notcms pull` and review the generated types. [Schema checks in CI](/en/cli-commands/schema-ci)
-help catch changes before the next deployment.
+## Show edits without a build
+
+With [on-demand rendering](https://docs.astro.build/en/guides/on-demand-rendering/),
+Astro fetches articles on each visit, so an edit appears as soon as it has synced.
+
+1. Add the adapter for your host, for example `npx astro add node`.
+2. Add `export const prerender = false;` to the code between the `---` markers in
+   `src/pages/blog/index.astro`. In `src/lib/posts.ts`, remove
+   `include: ["content"]`, because each article page now fetches its own body.
+3. Replace the code between the `---` markers in `src/pages/blog/[id].astro`:
+
+```astro
+---
+// src/pages/blog/[id].astro
+import { renderMarkdown } from "../../lib/markdown";
+import { nc } from "../../notcms/schema";
+
+export const prerender = false;
+
+const [post, error] = await nc.query.blog.getFirst({
+  where: { id: { in: [Astro.params.id!] }, published: true },
+});
+if (error) throw error;
+if (!post) return new Response("Not found", { status: 404 });
+const body = await renderMarkdown(post.content);
+---
+```
+
+The running server needs `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` too, not
+only the build.
+
+## Before you publish
+
+- Use `nc` only in the code between the `---` markers and in files it imports. Do
+  not import it in a `<script>` or a component with a `client:` directive, because
+  the secret key must not reach the browser.
+- The `published` filter decides what your site shows. It does not limit what your
+  workspace key can read, and image URLs are public.
+- After you change a property in Notion, wait for the sync and run
+  `npx notcms pull`. [Schema checks in CI](/en/cli-commands/schema-ci) catch a
+  schema that is out of date.
+
+For URLs with a slug, see [single-page queries](/en/usage/get). For scheduled
+dates and multiple languages, see the
+[content recipes](/en/examples/content-recipes).

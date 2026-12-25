@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { confirm, input } from "@inquirer/prompts";
 import boxen from "boxen";
@@ -44,6 +45,10 @@ export async function init() {
   const nextConfig = findFrameworkConfig("next");
   if (nextConfig) {
     printNextProjectGuidance(nextConfig);
+  }
+  const astroConfig = findFrameworkConfig("astro");
+  if (astroConfig && !(await loadsEnvFile(astroConfig))) {
+    printAstroProjectGuidance(astroConfig);
   }
 
   // NOTE: login depends on process.env, so it must be imported after the CLI
@@ -139,6 +144,45 @@ function printNextProjectGuidance(configFile: string) {
             },
           ],
         },
+        `,
+        { padding: 1, borderColor: "gray", borderStyle: "round" }
+      )}
+      `,
+      {
+        padding: 1,
+        title: "[ Info ]",
+        borderColor: "blue",
+        borderStyle: "round",
+      }
+    )
+  );
+}
+
+/**
+ * Tell whether an Astro config already loads an env file into process.env.
+ */
+async function loadsEnvFile(configFile: string) {
+  const source = await readFile(
+    path.resolve(process.cwd(), configFile),
+    "utf8"
+  );
+  return /\bloadEnv(File)?\(/.test(source);
+}
+
+function printAstroProjectGuidance(configFile: string) {
+  console.log(
+    boxen(
+      dedent`
+      Astro project detected.
+
+      ${chalk.blue("astro dev")} does not pass .env.local to the NotCMS client.
+      Add these lines to ${chalk.blue(configFile)}:
+
+      ${boxen(
+        dedent`
+        import { existsSync } from "node:fs";
+
+        if (existsSync(".env.local")) process.loadEnvFile(".env.local");
         `,
         { padding: 1, borderColor: "gray", borderStyle: "round" }
       )}

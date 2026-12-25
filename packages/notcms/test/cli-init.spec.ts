@@ -317,6 +317,35 @@ describe("init command", () => {
     expect(output()).not.toContain("module.exports");
   });
 
+  it("shows how to load .env.local in an Astro project", async () => {
+    await fs.writeFile(
+      path.join(dir, "astro.config.mjs"),
+      "export default defineConfig({});"
+    );
+    mockPulledSchema("Blog");
+
+    await init();
+
+    // Without this line, `astro dev` fails with "secretKey is required".
+    expect(output()).toContain("astro.config.mjs");
+    expect(output()).toContain('process.loadEnvFile(".env.local")');
+  });
+
+  it.each([
+    'process.loadEnvFile(".env.local");',
+    'const env = loadEnv("development", process.cwd(), "");',
+  ])("stays quiet when the Astro config contains %s", async (line) => {
+    await fs.writeFile(
+      path.join(dir, "astro.config.mjs"),
+      `${line}\nexport default defineConfig({});`
+    );
+    mockPulledSchema("Blog");
+
+    await init();
+
+    expect(output()).not.toContain("Astro project detected");
+  });
+
   it("links to the dashboard when the workspace has no databases", async () => {
     mockPulledSchema(null);
 
