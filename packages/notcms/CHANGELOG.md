@@ -1,5 +1,16 @@
 # notcms
 
+## 1.1.2
+
+### Patch Changes
+
+- 0974f8f: Update `acorn`, which is bundled into the `notcms` CLI, from 8.19.0 to 8.19.2.
+- 82301ec: Document the public SDK API in editor hovers: `Client` and its options, `query`, `$inferPage`, `$inferPages`, `Schema`, `Page`, `Pages`, `PropertyType`, `InferDatabaseProperties` and `ListOptions` now have JSDoc with links to the guides.
+- ccf0945: Require Node.js 22.13 or later. The CLI bundles `commander` and `@inquirer/prompts`, which need Node.js 22.12+ and 22.13+, so `engines` now says `>=22.13` instead of `>=22`.
+- 14b6452: Improve the npm package metadata: a description that says what the package does, more search keywords (`notion-api`, `notion-cms`, `headless-cms`, `nextjs`, `astro`, and others), the product site as the homepage, and a README introduction that explains why to use it.
+- c578e71: `list()`, `getFirst()` and `get()` now return an error tuple (with the `Response`) when a successful API response has no `data` field or `data` has the wrong shape, instead of returning `undefined` as a success or throwing a `TypeError` from `getFirst()`.
+- f31a68b: `notcms login` no longer opens the browser through `cmd /c start` on Windows, so characters such as `&` or `%` in the login URL cannot be interpreted as shell commands.
+
 ## 1.1.1
 
 ### Patch Changes

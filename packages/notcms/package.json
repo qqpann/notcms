@@ -1,6 +1,6 @@
 {
   "name": "notcms",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Use Notion as a headless CMS. Type-safe TypeScript SDK and CLI for fetching Notion database content in Next.js, Astro, Nuxt and other frameworks.",
   "type": "module",
   "main": "./dist/index.cjs",
