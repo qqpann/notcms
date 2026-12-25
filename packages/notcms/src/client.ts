@@ -1,4 +1,10 @@
-import { apiFetch, apiRoutes, readApiData } from "./api";
+import {
+  apiFetch,
+  apiRoutes,
+  isPageList,
+  isPageObject,
+  readApiData,
+} from "./api";
 import type { ListInclude, ListOptions, ListPagesOptions } from "./query";
 import type { InferDatabaseProperties, Page, Pages, Schema } from "./types";
 import { getEnv } from "./utils/env";
@@ -43,7 +49,8 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   // common function to fetch data
   private async fetch<T>(
     createUrl: () => string | URL,
-    method: "GET"
+    method: "GET",
+    isExpected: (data: unknown) => boolean
   ): Promise<QueryResult<T>> {
     let response: Response | undefined;
     try {
@@ -51,7 +58,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
         method,
         secretKey: this.secretKey,
       });
-      const data = await readApiData<T>(response);
+      const data = await readApiData<T>(response, isExpected);
 
       return [data, null, response] as const;
     } catch (error) {
@@ -94,13 +101,17 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
       "content" extends TInclude[number]
         ? Page<InferDatabaseProperties<TDatabase>>[]
         : Pages<InferDatabaseProperties<TDatabase>>
-    >(() => {
-      const url = this.pagesUrl(options);
-      if (options?.include?.includes("content")) {
-        url.searchParams.set("include", "content");
-      }
-      return url.toString();
-    }, "GET");
+    >(
+      () => {
+        const url = this.pagesUrl(options);
+        if (options?.include?.includes("content")) {
+          url.searchParams.set("include", "content");
+        }
+        return url.toString();
+      },
+      "GET",
+      isPageList
+    );
   }
 
   /**
@@ -114,12 +125,16 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   ): Promise<QueryResult<Page<InferDatabaseProperties<TDatabase>> | null>> {
     const [pages, error, response] = await this.fetch<
       Page<InferDatabaseProperties<TDatabase>>[]
-    >(() => {
-      const url = this.pagesUrl(options);
-      url.searchParams.set("include", "content");
-      url.searchParams.set("limit", "1");
-      return url.toString();
-    }, "GET");
+    >(
+      () => {
+        const url = this.pagesUrl(options);
+        url.searchParams.set("include", "content");
+        url.searchParams.set("limit", "1");
+        return url.toString();
+      },
+      "GET",
+      isPageList
+    );
     if (error !== null) return [undefined, error, response] as const;
     return [pages.length > 0 ? pages[0] : null, null, response] as const;
   }
@@ -156,7 +171,8 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   ): Promise<QueryResult<Page<InferDatabaseProperties<TDatabase>>>> {
     return this.fetch<Page<InferDatabaseProperties<TDatabase>>>(
       () => apiRoutes.page(this.workspaceId, this.databaseId, pageId),
-      "GET"
+      "GET",
+      isPageObject
     );
   }
 }

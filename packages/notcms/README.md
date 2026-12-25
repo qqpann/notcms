@@ -19,13 +19,31 @@
     Blog
   </a>
 
-NotCMS makes it easy to create a CMS, from Notion.
+Use Notion as a headless CMS. Write in Notion, and fetch typed content from Next.js, Astro, Nuxt, or any server-side JavaScript.
 
 [![npm package][npm-img]][npm-url]
 [![Downloads][downloads-img]][downloads-url]
 [![Issues][issues-img]][issues-url]
 
 </div>
+
+```ts
+import { nc } from "./notcms/schema";
+
+const [posts, error] = await nc.query.blog.list({
+  where: { published: true },
+});
+```
+
+## Why NotCMS
+
+- **Typed queries**: the CLI generates TypeScript types from your Notion properties, so database and property names autocomplete.
+- **Images that keep working**: Notion's file URLs expire after an hour. NotCMS copies images during sync and serves them from a CDN.
+- **Builds that do not wait on Notion**: your site reads a synced copy from the NotCMS API, not the rate-limited Notion API.
+- **Markdown content**: page bodies come back as Markdown, ready for the renderer you already use.
+- **No new editor**: writers keep using Notion.
+
+The free plan covers up to 10 databases. See [pricing](https://www.notcms.com/pricing).
 
 ## Getting Started
 
