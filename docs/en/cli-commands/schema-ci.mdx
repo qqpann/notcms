@@ -20,6 +20,9 @@ NotCMS. It does not query Notion directly or update the local file.
 - Property names and types.
 - Select, status, and multi-select choices.
 
+If `notcms.config.json` [selects databases](/en/cli-commands/pull#select-databases),
+only those are compared.
+
 Formatting, key order, and choice order do not change the schema's meaning.
 A missing or unsupported generated file also fails the check rather than being
 assumed correct. Semantic comparison is available in NotCMS 0.5.0 and later; 0.4.0 compares file text.
@@ -61,6 +64,7 @@ message to decide the next step:
 
 - **Schema changed:** finish synchronization, run `npx notcms pull` locally, and review the diff alongside affected queries before committing.
 - **File missing or unsupported:** regenerate it with `npx notcms pull`.
+- **Selected database not available:** remove its ID from `databases` in `notcms.config.json`, or check that the workspace ID is correct.
 - **Authentication or network error:** fix the connection and rerun; regenerating types will not solve it.
 
 CI should report the mismatch. Keep schema updates as a reviewed code change

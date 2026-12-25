@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { Config, isConfig } from "../types.js";
+import { type Config, isDatabaseSelection } from "../types.js";
 
 const DEFAULT_CONFIG: Config = {
   schema: "src/notcms/schema.ts",
@@ -46,10 +46,17 @@ export async function loadConfig(configPath: string): Promise<Config> {
     typeof config === "object" && config !== null && !Array.isArray(config)
       ? (config as Record<string, unknown>)
       : null;
-  if (record === null || !isConfig(record)) {
+  if (record === null || typeof record.schema !== "string") {
     throw new Error(
       `${configPath} must set "schema" to the path of the schema file, for example {"schema": "${DEFAULT_CONFIG.schema}"}.`
     );
   }
-  return record;
+  const { schema, databases } = record;
+  if (databases === undefined) return { schema };
+  if (!isDatabaseSelection(databases)) {
+    throw new Error(
+      `"databases" in ${configPath} must be a list of one or more database IDs. Remove it to include every database.`
+    );
+  }
+  return { schema, databases };
 }

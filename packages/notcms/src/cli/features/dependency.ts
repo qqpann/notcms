@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { confirm } from "@inquirer/prompts";
 import { inspectNotcmsDependency } from "./dependency-resolution.js";
+import { isInteractiveTerminal } from "./terminal.js";
 
 export type PackageManager = "pnpm" | "npm" | "yarn" | "bun";
 
@@ -445,12 +446,6 @@ function packageManagerFromName(value: string): PackageManager | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isInteractiveTerminal(): boolean {
-  const ci = process.env.CI?.trim().toLowerCase();
-  const isCi = ci !== undefined && ci !== "" && ci !== "false" && ci !== "0";
-  return !isCi && process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
 function addDependencyArgs(
