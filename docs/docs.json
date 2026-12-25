@@ -63,7 +63,8 @@
               "en/usage/list",
               "en/usage/get",
               "en/usage/schema-and-types",
-              "en/usage/errors-and-rate-limits"
+              "en/usage/errors-and-rate-limits",
+              "en/usage/dart-flutter"
             ]
           },
           {
@@ -101,7 +102,8 @@
               "ja/usage/list",
               "ja/usage/get",
               "ja/usage/schema-and-types",
-              "ja/usage/errors-and-rate-limits"
+              "ja/usage/errors-and-rate-limits",
+              "ja/usage/dart-flutter"
             ]
           },
           {

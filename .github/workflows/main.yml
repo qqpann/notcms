@@ -41,6 +41,21 @@ jobs:
       - run: pnpm run build:ci
         working-directory: examples/nextjs-simple-blog-template
 
+  dart:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/notcms_dart
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      # The package supports Flutter web, so it must compile without dart:io.
+      - run: dart compile js example/main.dart -o "$RUNNER_TEMP/main.js"
+
   # Installs the packed package on the minimum Node version in
   # packages/notcms "engines" and checks ESM import, CJS require,
   # `notcms --help` and `notcms pull` against a fixture API (#136).

@@ -38,6 +38,7 @@ NotCMS makes it easy to create a CMS, from Notion. It provides a type-safe TypeS
 - 🎯 **Simple API**: Clean and intuitive API for fetching content
 - 📝 **Notion as Backend**: Use Notion's user-friendly editor for content creation
 - 🔄 **Framework Agnostic**: Works with any JavaScript framework that fetches content on the server or at build time (Next.js, Astro, Nuxt, etc.)
+- 📱 **Dart and Flutter**: A preview [Dart package](packages/notcms_dart) offers the same queries
 - 🛠️ **CLI Tools**: Includes the NotCMS CLI for project setup, browser login, and schema management
 
 ## Getting Started
