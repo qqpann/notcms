@@ -33,7 +33,7 @@ if (error instanceof NotCMSError && error.status === 404) {
 }
 ```
 
-ネットワークエラーなど、HTTP レスポンスがない失敗は通常の `Error` です。
+ネットワークエラーなど、HTTP レスポンスがない失敗は通常の `Error` です。成功ステータスでも、本文に正しい `data` がないときは同じく通常の `Error` になります。
 
 ## エラーのログ出力
 

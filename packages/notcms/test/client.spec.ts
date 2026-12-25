@@ -477,6 +477,61 @@ describe("DatabaseHandler", () => {
     expect(response?.status).toBe(401);
   });
 
+  it.each([
+    ["an empty object", {}],
+    ["data that is not an array", { data: { id: "p1" } }],
+    ["data with null entries", { data: [null] }],
+    ["null", null],
+  ])(
+    "returns an error tuple when a successful list response has %s",
+    async (_label, body) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const response = jsonResponse(body);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+      const [data, error, actualResponse] =
+        await createClient().query.abc.list();
+
+      expect(data).toBeUndefined();
+      expect(error).toBeInstanceOf(Error);
+      expect(error?.message).toContain("Unexpected response");
+      expect(actualResponse).toBe(response);
+    }
+  );
+
+  it("returns an error tuple from getFirst() when a successful response has no data", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = jsonResponse({});
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+    const [data, error, actualResponse] =
+      await createClient().query.abc.getFirst();
+
+    expect(data).toBeUndefined();
+    expect(error).toBeInstanceOf(Error);
+    expect(actualResponse).toBe(response);
+  });
+
+  it.each([
+    ["an empty object", {}],
+    ["null data", { data: null }],
+    ["array data", { data: [] }],
+  ])(
+    "returns an error tuple when a successful get response has %s",
+    async (_label, body) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const response = jsonResponse(body);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+      const [data, error, actualResponse] =
+        await createClient().query.abc.get("p1");
+
+      expect(data).toBeUndefined();
+      expect(error).toBeInstanceOf(Error);
+      expect(actualResponse).toBe(response);
+    }
+  );
+
   it("returns an error tuple without a response on network failures", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(

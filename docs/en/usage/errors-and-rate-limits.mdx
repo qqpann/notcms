@@ -33,7 +33,7 @@ if (error instanceof NotCMSError && error.status === 404) {
 }
 ```
 
-A failure without an HTTP response, such as a network error, is a plain `Error`.
+A failure without an HTTP response, such as a network error, is a plain `Error`. So is a successful response whose body has no valid `data`.
 
 ## Error Logging
 
