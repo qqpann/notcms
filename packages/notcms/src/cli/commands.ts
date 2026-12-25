@@ -4,7 +4,7 @@ import { confirm, input } from "@inquirer/prompts";
 import boxen from "boxen";
 import chalk from "chalk";
 import dedent from "dedent";
-import { dumpConfig } from "./features/config.js";
+import { dumpConfig, loadConfig } from "./features/config.js";
 import type { DependencySetupResult } from "./features/dependency.js";
 import type { PullSchemaOptions, PullSchemaResult } from "./features/pull.js";
 import type { Config, Credentials } from "./types.js";
@@ -18,10 +18,14 @@ type LoginResult = {
  * Initialize NotCMS from project config through the first schema pull.
  */
 export async function init() {
+  // Running init again starts from the current settings. init rewrites the
+  // file, so one that cannot be read is replaced instead of reported.
+  const current = await loadConfig("notcms.config.json").catch(() => null);
   const config: Config = {
+    ...current,
     schema: await input({
       message: "Enter the path to save the schema",
-      default: "src/notcms/schema.ts",
+      default: current?.schema ?? "src/notcms/schema.ts",
     }),
   };
   await dumpConfig("notcms.config.json", config);
@@ -85,7 +89,19 @@ export async function init() {
     console.log(
       "Check for schema drift in pull requests and on a schedule with npx notcms pull --check: https://docs.notcms.com/en/cli-commands/schema-ci"
     );
-    await runPull({ credentials });
+    const { fetchSchemaResponse } = await import("./features/schema.js");
+    const { promptDatabaseSelection } = await import(
+      "./features/database-selection.js"
+    );
+    const schemaResponse = await fetchSchemaResponse(credentials);
+    await dumpConfig("notcms.config.json", {
+      ...config,
+      databases: await promptDatabaseSelection(
+        schemaResponse.schema,
+        config.databases
+      ),
+    });
+    await runPull({ credentials, schemaResponse });
     if (dependencySetup.status === "manual") {
       printManualDependencyGuidance(dependencySetup);
     }

@@ -3,7 +3,12 @@ import path from "node:path";
 import type { Schema } from "../../types.js";
 import type { Credentials } from "../types.js";
 import { loadConfig } from "./config.js";
-import { fetchSchemaResponse, type UnsupportedProperty } from "./schema.js";
+import { selectDatabases } from "./database-selection.js";
+import {
+  type FetchedSchemaResponse,
+  fetchSchemaResponse,
+  type UnsupportedProperty,
+} from "./schema.js";
 import {
   diffSchemas,
   parseGeneratedSchema,
@@ -15,6 +20,8 @@ import {
 export type PullSchemaOptions = {
   check?: boolean;
   credentials?: Credentials;
+  /** A response that was already fetched, to use instead of a new request. */
+  schemaResponse?: FetchedSchemaResponse;
 };
 
 type WrittenSchemaResult = {
@@ -47,8 +54,9 @@ export type PullSchemaResult =
   | StaleSchemaResult;
 
 /**
- * Fetch the workspace schema and either write it locally or compare it with
- * the existing file. Newly minted credentials can be passed directly; normal
+ * Fetch the workspace schema, keep the databases selected in the config, and
+ * either write it locally or compare it with the existing file. Newly minted
+ * credentials can be passed directly; normal
  * `pull` calls continue to use credentials loaded into the environment.
  */
 export async function pullSchema(
@@ -57,15 +65,6 @@ export async function pullSchema(
   const config = await loadConfig("notcms.config.json");
   const schemaPath = config.schema;
   const absoluteSchemaPath = path.resolve(schemaPath);
-  const schemaResponse = await fetchSchemaResponse(options.credentials);
-  const schema = schemaResponse.schema;
-  const unsupportedProperties = schemaResponse.unsupportedProperties;
-  const content = createSchemaModule(schema);
-  const firstDatabaseName =
-    schemaResponse.onboardingDatabaseName === undefined
-      ? (Object.keys(schema)[0] ?? null)
-      : schemaResponse.onboardingDatabaseName;
-
   const existing = await fs
     .readFile(absoluteSchemaPath, "utf-8")
     .catch((error: unknown) => {
@@ -73,6 +72,19 @@ export async function pullSchema(
         return null;
       throw error;
     });
+  const previous = existing === null ? null : parseGeneratedSchema(existing);
+  const workspaceSchema =
+    options.schemaResponse ?? (await fetchSchemaResponse(options.credentials));
+  const schemaResponse = config.databases
+    ? selectDatabases(workspaceSchema, config.databases, previous)
+    : workspaceSchema;
+  const schema = schemaResponse.schema;
+  const unsupportedProperties = schemaResponse.unsupportedProperties;
+  const content = createSchemaModule(schema);
+  const firstDatabaseName =
+    schemaResponse.onboardingDatabaseName === undefined
+      ? (Object.keys(schema)[0] ?? null)
+      : schemaResponse.onboardingDatabaseName;
   const summary = summarizeSchema(existing, schema);
 
   if (options.check) {
@@ -96,7 +108,6 @@ export async function pullSchema(
   await fs.mkdir(path.dirname(absoluteSchemaPath), { recursive: true });
   await fs.writeFile(absoluteSchemaPath, content);
 
-  const previous = existing === null ? null : parseGeneratedSchema(existing);
   const schemaChanges =
     previous === null ? null : diffSchemas(previous, schema);
   return {

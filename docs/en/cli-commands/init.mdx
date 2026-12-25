@@ -19,8 +19,9 @@ npx notcms init
 3. Loads existing credentials from `.env`, `.env.local`, or `.dev.vars`
 4. If credentials are missing, offers browser login and saves them to `.env.local`
 5. Ensures `notcms` is both a direct project dependency and resolvable
-6. Pulls the schema automatically
-7. Prints a first query using the generated `nc` client
+6. Asks which databases to include, if the workspace has more than one
+7. Pulls the schema automatically
+8. Prints a first query using the generated `nc` client
 
 If you decline browser login, the config file remains available and the command
 shows how to run `notcms login` later. It does not attempt to pull without
@@ -49,6 +50,20 @@ When credentials are missing, it asks before starting browser login:
 The browser flow displays a device code, lets you select a workspace, and
 returns credentials to the CLI. The same credentials are used immediately for
 the automatic schema pull.
+
+When the workspace has more than one database, it asks which ones to generate
+(`notcms` 1.2.0 and later):
+
+```text
+? Select databases (all = also include databases added later)
+❯◉ Blog
+ ◉ Docs
+ ◯ Tasks
+```
+
+The selection is saved to `notcms.config.json`, and
+[`pull`](/en/cli-commands/pull#select-databases) uses it from then on. Run
+`init` again to change it; the prompts start from your current settings.
 
 `init` considers setup complete only when `notcms` is declared directly in
 `dependencies` or `devDependencies` and can be resolved from the target project.
