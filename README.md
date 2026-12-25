@@ -71,6 +71,9 @@ offering either the detected package manager's install command or an add
 command without replacing an existing dependency spec. It then pulls the
 schema and prints a runnable first query example.
 
+Using an AI coding agent such as Claude Code, Codex, or Cursor? Run
+`npx notcms skills` to add the [NotCMS skill](https://docs.notcms.com/en/cli-commands/skills) to your project.
+
 #### 2. Refresh Your Schema
 
 Run the standalone pull command whenever your Notion database schema changes:

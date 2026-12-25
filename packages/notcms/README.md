@@ -59,6 +59,13 @@ Login is optional. Every command reads `NOTCMS_SECRET_KEY` and
 `NOTCMS_WORKSPACE_ID`; when both are set in the environment or an env file, no
 browser opens. Use that in CI, containers, and remote or agent sessions.
 
+Using an AI coding agent such as Claude Code, Codex, or Cursor? Add the
+[NotCMS skill](https://docs.notcms.com/en/cli-commands/skills) to your project:
+
+```bash
+npx notcms skills
+```
+
 > **Migration from notcms-kit**: The CLI is now included in the `notcms` package.
 > Use `npx notcms` instead of `npx notcms-kit`.
 

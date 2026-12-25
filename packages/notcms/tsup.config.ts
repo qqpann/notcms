@@ -18,6 +18,7 @@ export default defineConfig([
     outExtension: () => ({ js: ".cjs" }),
     banner: { js: "#!/usr/bin/env node" },
     noExternal: [/.*/], // 全てバンドル
+    loader: { ".md": "text" },
     outDir: "dist",
     target: "node22",
   },

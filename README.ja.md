@@ -65,6 +65,8 @@ npx notcms init
 
 `notcms` がプロジェクトの直接依存として登録され、利用可能な状態になっていることも確認します。検出したパッケージマネージャーのインストールまたは追加コマンドを提示し、既存の依存バージョン指定は置き換えません。その後、スキーマを取得し、実行できる最初のクエリ例を表示します。
 
+Claude Code、Codex、Cursor などの AI コーディングエージェントを使う場合は、`npx notcms skills` で [NotCMS のスキル](https://docs.notcms.com/ja/cli-commands/skills)をプロジェクトに追加できます。
+
 #### 2. スキーマの更新
 
 Notion データベースのスキーマが変わったら、pull コマンドを実行します。

@@ -45,7 +45,7 @@ describe("CLI help", () => {
     );
   });
 
-  it.each(["init", "login", "pull"])(
+  it.each(["init", "login", "skills", "pull"])(
     "lists the global --env option in the %s help",
     (name) => {
       const help = renderHelp(findCommand(createProgram("1.2.3"), name));

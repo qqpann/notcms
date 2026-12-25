@@ -1,0 +1,51 @@
+---
+title: skills
+description: Teach AI coding agents how to use NotCMS in your project
+---
+
+A skill is a Markdown file that an AI coding agent reads when it is relevant to
+the task. The NotCMS skill covers querying content, updating the generated
+schema, keeping the secret key on the server, and filtering out unpublished
+pages. It is optional: the SDK and the other commands work without it.
+
+```bash
+npx notcms skills
+```
+
+<Note>
+`skills` is available in `notcms` 1.2.0 and later.
+</Note>
+
+## Choose where to add it
+
+The command lists the paths and preselects those for the agents your project
+already uses. It writes only the files you select.
+
+| Target | File | Read by |
+| --- | --- | --- |
+| `claude` | `.claude/skills/notcms/SKILL.md` | Claude Code |
+| `agents` | `.agents/skills/notcms/SKILL.md` | Codex, Cursor, GitHub Copilot and others |
+
+Without a terminal, for example in an agent session, name the targets. Without a
+name, the command lists them and writes nothing.
+
+```bash
+npx notcms skills claude agents
+```
+
+[`init`](/en/cli-commands/init) asks the same question when it finds an agent's
+files in the project. Commit the added files to share them with your team.
+
+For other agents, the [`skills`](https://github.com/vercel-labs/skills) CLI can
+install the same skill from the NotCMS repository:
+
+```bash
+npx skills add qqpann/notcms
+```
+
+## Update the skill
+
+Each `notcms` version ships the skill that matches it. After updating `notcms`,
+run `npx notcms skills` again. If the file in your project differs, the command
+asks before replacing it. Without a terminal, it keeps the file and exits with
+code 1.

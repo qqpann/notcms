@@ -83,6 +83,9 @@ export async function init() {
     }
   }
 
+  const { offerSkills } = await import("./features/skills.js");
+  await offerSkills();
+
   if (credentials) {
     const { ensureNotcmsDependency } = await import("./features/dependency.js");
     const dependencySetup = await ensureNotcmsDependency();
