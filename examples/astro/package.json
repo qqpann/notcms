@@ -9,6 +9,6 @@
   "dependencies": {
     "astro": "7.5.2",
     "notcms": "workspace:*",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }
