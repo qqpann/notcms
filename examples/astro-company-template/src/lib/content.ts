@@ -1,6 +1,6 @@
 import { nc } from "../notcms/schema";
 import { site } from "../site";
-import { hasArrived } from "./date";
+import { hasArrived, toStartDate } from "./date";
 import { toSlug } from "./url";
 
 type Entry = {
@@ -89,14 +89,14 @@ async function loadContent(): Promise<Content> {
     ),
     news: withUniqueSlugs(
       (news[0] ?? [])
-        .filter(({ properties: { published_at } }) =>
-          published_at ? hasArrived(published_at, site.timeZone) : true
-        )
         .map((page) => ({
           ...toEntry(page, "/news"),
           category: page.properties.category,
-          publishedAt: page.properties.published_at,
+          publishedAt: toStartDate(page.properties.published_at),
         }))
+        .filter(({ publishedAt }) =>
+          publishedAt ? hasArrived(publishedAt, site.timeZone) : true
+        )
     ),
   };
 }

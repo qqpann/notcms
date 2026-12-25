@@ -1,5 +1,10 @@
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A Notion date range arrives as "start - end". The site uses the start. */
+export function toStartDate(value: string | null): string | null {
+  return value?.split(" - ")[0] ?? null;
+}
+
 /** Formats a Notion date. A date without a time is the same day everywhere. */
 export function formatDate(
   value: string,

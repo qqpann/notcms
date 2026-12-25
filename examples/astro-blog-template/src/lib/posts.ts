@@ -1,6 +1,6 @@
 import { nc } from "../notcms/schema";
 import { site } from "../site";
-import { hasArrived } from "./date";
+import { hasArrived, toStartDate } from "./date";
 import { markdownToText } from "./markdown";
 import { toSlug } from "./url";
 
@@ -37,9 +37,6 @@ async function loadPosts(): Promise<Post[]> {
   if (error) throw error;
 
   const posts = pages
-    .filter(({ properties: { published_at } }) =>
-      published_at ? hasArrived(published_at, site.timeZone) : true
-    )
     .map(({ id, title, properties, content }): Post => {
       const slug = toSlug(properties.slug, id);
       const text = markdownToText(content);
@@ -52,11 +49,14 @@ async function loadPosts(): Promise<Post[]> {
         tags: properties.tags ?? [],
         author: properties.author,
         cover: properties.cover?.[0] ?? null,
-        publishedAt: properties.published_at,
+        publishedAt: toStartDate(properties.published_at),
         content,
         minutes: readingMinutes(text),
       };
-    });
+    })
+    .filter(({ publishedAt }) =>
+      publishedAt ? hasArrived(publishedAt, site.timeZone) : true
+    );
 
   const slugs = new Set<string>();
   for (const { slug, title } of posts) {
