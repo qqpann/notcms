@@ -31,6 +31,9 @@ jobs:
       # Runs every scripts/*.test.mjs. Some of them (cli-bundle, sdk-types)
       # check the built package, so this step stays after the build.
       - run: pnpm test:scripts
+      # Builds the Astro guide example against a fixture API with the
+      # Astro and Vite versions pinned in examples/astro/package.json.
+      - run: node scripts/verify-astro-guide.mjs examples/astro/node_modules
       - run: pnpm run test
         working-directory: packages/notcms
       - run: pnpm run test

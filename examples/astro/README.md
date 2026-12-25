@@ -36,13 +36,17 @@ choose a renderer and sanitize its HTML when adding formatted content.
 
 ## Verify with fixture content
 
-Build the SDK, then run from the repository root:
+Install the workspace and build the SDK, then run from the repository root:
 
 ```sh
-node scripts/verify-astro-guide.mjs /path/to/node_modules
+pnpm install
+pnpm --filter notcms run build
+node scripts/verify-astro-guide.mjs examples/astro/node_modules
 ```
 
-The supplied directory must contain Astro and Vite. The check builds a temporary
+`examples/astro/package.json` pins the Astro and Vite versions the check uses, and
+CI runs the same command after the SDK build. Another `node_modules` directory
+works too if it contains Astro and Vite. The check builds a temporary
 copy of this example with a fixture API and verifies list/detail/images, escaping,
 draft exclusion, secret omission, and failure on API errors. It does not use a
 real Notion workspace or deploy to a host.
