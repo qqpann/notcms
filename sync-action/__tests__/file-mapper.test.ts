@@ -65,6 +65,14 @@ describe("resolveFilePath", () => {
     expect(result.missingKeys).toEqual([]);
   });
 
+  it.each(["./content/{db}/{title}.md", "content//{db}/./{title}.md"])(
+    "returns the path as git prints it (%s)",
+    (template) => {
+      const result = resolveFilePath(template, basePage, "docs");
+      expect(result.path).toBe("content/docs/Privacy-Policy.md");
+    }
+  );
+
   it("resolves template with property placeholders", () => {
     const result = resolveFilePath(
       "content/{category}/{locale}/{filename}.md",
