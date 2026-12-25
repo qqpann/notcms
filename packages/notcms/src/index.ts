@@ -1,5 +1,6 @@
 export { Client } from "./client";
 export type {
+  ExpandOption,
   ListInclude,
   ListOptions,
   ListPagesOptions,

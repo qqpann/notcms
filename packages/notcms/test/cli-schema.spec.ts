@@ -56,7 +56,7 @@ describe("fetchSchema", () => {
 
     await expect(fetchSchema()).resolves.toEqual(schema);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.notcms.com/v1/ws/ws_test/schema?include=options",
+      "https://api.notcms.com/v1/ws/ws_test/schema?include=options%2Crelations",
       {
         method: "GET",
         headers: {
@@ -80,7 +80,7 @@ describe("fetchSchema", () => {
     await fetchSchema();
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://127.0.0.1:12345/v1/ws/ws_test/schema?include=options",
+      "http://127.0.0.1:12345/v1/ws/ws_test/schema?include=options%2Crelations",
       expect.any(Object)
     );
   });
@@ -126,7 +126,7 @@ describe("fetchSchema", () => {
       fetchSchema({ secretKey: "ncsec_login", workspaceId: "ws_login" })
     ).resolves.toEqual(schema);
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.notcms.com/v1/ws/ws_login/schema?include=options",
+      "https://api.notcms.com/v1/ws/ws_login/schema?include=options%2Crelations",
       expect.objectContaining({
         headers: expect.objectContaining({
           Authorization: "Bearer ncsec_login",

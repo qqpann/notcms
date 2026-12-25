@@ -89,6 +89,28 @@ describe("choice option schemas", () => {
     ).toEqual(special);
   });
 
+  it("accepts relations only from relation properties to database IDs", () => {
+    const blog = {
+      id: "blog",
+      properties: { writers: "relation", title: "title" },
+    };
+    const valid = { blog: { ...blog, relations: { writers: "people" } } };
+    expect(isSchema(valid)).toBe(true);
+    expect(
+      parseGeneratedSchema(
+        `export const schema = ${JSON.stringify(valid)} as const satisfies Schema;`
+      )
+    ).toEqual(valid);
+    for (const relations of [
+      { title: "people" },
+      { missing: "people" },
+      { writers: ["people"] },
+      ["people"],
+    ]) {
+      expect(isSchema({ blog: { ...blog, relations } })).toBe(false);
+    }
+  });
+
   it("reports choice additions and removals while ignoring order", () => {
     const next = {
       blog: {

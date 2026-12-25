@@ -38,15 +38,64 @@ export type PropertyType = (typeof PROPERTY_TYPES)[number];
 export type Properties = Record<string, PropertyType>;
 
 export type PropertyOptions = Record<string, readonly string[]>;
+/** For each relation property, the ID of the database its pages belong to. */
+export type PropertyRelations = Record<string, string>;
 export type Schema = Record<
   string,
-  { id: string; properties: Properties; options?: PropertyOptions }
+  {
+    id: string;
+    properties: Properties;
+    options?: PropertyOptions;
+    /**
+     * Only relations to databases in the same workspace schema are listed.
+     * These are the ones that `expand` accepts.
+     */
+    relations?: PropertyRelations;
+  }
 >;
 
 export type InferDatabaseProperties<T extends Schema[string]> = InferProperties<
   T["properties"],
   T extends { options: infer O extends PropertyOptions } ? O : {}
 >;
+
+/** The relation properties of a database whose related pages can be fetched. */
+export type ExpandableRelation<TDatabase extends Schema[string]> =
+  TDatabase extends { relations: infer R extends PropertyRelations }
+    ? Extract<keyof R, string>
+    : never;
+
+/** The database in `TSchema` with the ID `TId`. */
+type DatabaseWithId<TSchema extends Schema, TId> = {
+  [K in keyof TSchema]: TSchema[K]["id"] extends TId ? TSchema[K] : never;
+}[keyof TSchema];
+
+/** The pages a relation property points to, or `string[]` when unknown. */
+type RelatedPages<
+  TSchema extends Schema,
+  TDatabase extends Schema[string],
+  TProperty,
+> = TDatabase extends { relations: infer R extends PropertyRelations }
+  ? TProperty extends keyof R
+    ? Pages<InferDatabaseProperties<DatabaseWithId<TSchema, R[TProperty]>>>
+    : never
+  : never;
+
+/**
+ * The properties of a page whose relations in `TExpand` are replaced with the
+ * related pages.
+ */
+export type InferExpandedProperties<
+  TSchema extends Schema,
+  TDatabase extends Schema[string],
+  TExpand extends string,
+> = [TExpand] extends [never]
+  ? InferDatabaseProperties<TDatabase>
+  : Prettify<{
+      [K in keyof InferDatabaseProperties<TDatabase>]: K extends TExpand
+        ? RelatedPages<TSchema, TDatabase, K> | null
+        : InferDatabaseProperties<TDatabase>[K];
+    }>;
 
 export type Page<T> = Prettify<{
   id: string;

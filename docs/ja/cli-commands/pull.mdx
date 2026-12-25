@@ -108,13 +108,25 @@ export const nc = new Client({ schema });
 
 ## 選択肢の型
 
-CLIは `?include=options` を自動で指定して選択肢を取得します。旧CLIにはoptionsを含まないスキーマを返すため、生成したコードを旧SDKでも引き続き型検査できます。
+CLIは `include=options` を自動で指定して選択肢を取得します。旧CLIにはoptionsを含まないスキーマを返すため、生成したコードを旧SDKでも引き続き型検査できます。
 
 データベースごとの任意フィールド `options` に、`select`・`status`・`multi_select` の選択肢名を保持します。`as const satisfies Schema` により、たとえば `options: { language: ["en", "ja"] }` のselect/statusは `"en" | "ja" | null`、multi-selectは `("en" | "ja")[] | null` になります。`where` の条件にも同じ選択肢が適用されます。
 
 取得済みの空配列はselect/statusが `null`、multi-selectが `never[] | null` になります。`options` のない旧スキーマは従来の `string | null`／`string[] | null` を維持します。APIはメタデータ取得までoptionsを省略し、通常のDB同期またはサービス側のバックフィルで補完します。
 
 Notionで選択肢を変更した後は、DBを同期してから `notcms pull` を再実行してください。選択肢の追加・削除やメタデータの取得状態の変化も差分に表示します。型はpull時点の内容を表し、SDKは実行時の未知の値を変換・破棄しません。
+
+## 関連先のデータベース
+
+データベースごとの任意フィールド `relations` に、relationプロパティごとの関連先のデータベースIDを保持します。
+
+```typescript
+relations: { author: "def456..." },
+```
+
+SDKはこれを使って、IDの代わりに関連先のページを返す [`expand`](/ja/usage/list#関連先のページを返す) に型を付けます。出力するのは、同じNotCMSワークスペースにあるデータベースへのrelationだけです。relationが出力されないときは、関連先のデータベースをダッシュボードで追加してから再度pullしてください。
+
+このフィールドは `notcms` 1.2.0 以降が出力します。以前のバージョンから更新したとき、該当するrelationがあれば、`notcms pull` を一度実行するまで `pull --check` はスキーマが古いと報告します。
 
 
 [CI でスキーマを確認する](/ja/cli-commands/schema-ci)

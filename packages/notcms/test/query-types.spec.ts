@@ -1,6 +1,6 @@
 import { expectTypeOf } from "vitest";
 import { Client } from "../src/client";
-import type { ListOptions, Schema } from "../src/index";
+import type { ListOptions, ListPagesOptions, Schema } from "../src/index";
 
 const schema = {
   blog: {
@@ -101,6 +101,76 @@ async function checkPagination(client: Client<typeof schema>) {
   client.query.blog.getFirst({ limit: 2 });
 }
 void checkPagination;
+
+const relationSchema = {
+  blog: {
+    id: "blog_id",
+    properties: {
+      writers: "relation",
+      parent: "relation",
+      outside: "relation",
+      language: "select",
+    },
+    options: { language: ["en", "ja"] },
+    relations: { writers: "people_id", parent: "blog_id" },
+  },
+  people: { id: "people_id", properties: { name: "title", age: "number" } },
+} as const satisfies Schema;
+
+// Checked by tsc without making network requests.
+async function checkExpand(client: Client<typeof relationSchema>) {
+  const { blog, people } = client.query;
+  type Writers = typeof people.$inferPages | null;
+
+  const [posts] = await blog.list({ expand: ["writers"] });
+  type Post = NonNullable<typeof posts>[number];
+  expectTypeOf<Post["properties"]["writers"]>().toEqualTypeOf<Writers>();
+  expectTypeOf<Post["properties"]["parent"]>().toEqualTypeOf<string[] | null>();
+  expectTypeOf<Post["properties"]["language"]>().toEqualTypeOf<
+    "en" | "ja" | null
+  >();
+  // @ts-expect-error related pages have no content
+  posts?.[0]?.properties.writers?.[0]?.content;
+
+  // The relations of a related page stay IDs, also for the same database.
+  const [children] = await blog.list({ expand: ["parent", "writers"] });
+  type Child = NonNullable<typeof children>[number]["properties"];
+  expectTypeOf<Child["parent"]>().toEqualTypeOf<
+    typeof blog.$inferPages | null
+  >();
+  expectTypeOf<Child["writers"]>().toEqualTypeOf<Writers>();
+
+  const [withContent] = await blog.list({
+    include: ["content"],
+    expand: ["writers"],
+    batchSize: 10,
+  });
+  expectTypeOf(withContent![0].content).toEqualTypeOf<string>();
+  expectTypeOf(withContent![0].properties.writers).toEqualTypeOf<Writers>();
+  const [page] = await blog.get("p1", { expand: ["writers"] });
+  expectTypeOf(page!.properties.writers).toEqualTypeOf<Writers>();
+  const [first] = await blog.getFirst({ expand: ["writers"] });
+  expectTypeOf(first!.properties.writers).toEqualTypeOf<Writers>();
+  const [batch] = await blog.paginate({ expand: ["writers"] });
+  expectTypeOf(batch!.pages[0].properties.writers).toEqualTypeOf<Writers>();
+
+  // Without expand, the types are the same as before.
+  const [plain] = await blog.list();
+  expectTypeOf(plain!).toEqualTypeOf<typeof blog.$inferPages>();
+  const [plainPage] = await blog.get("p1");
+  expectTypeOf(plainPage!).toEqualTypeOf<typeof blog.$inferPage>();
+  const options: ListPagesOptions<typeof relationSchema.blog, []> = {};
+  const [fromOptions] = await blog.list(options);
+  expectTypeOf(fromOptions!).toEqualTypeOf<typeof blog.$inferPages>();
+
+  // @ts-expect-error the related database is not in the schema
+  blog.list({ expand: ["outside"] });
+  // @ts-expect-error not a relation
+  blog.list({ expand: ["language"] });
+  // @ts-expect-error the schema has no relations for this database
+  people.get("p1", { expand: ["name"] });
+}
+void checkExpand;
 
 function checkInvalidQueries(client: Client<typeof schema>) {
   client.query.blog.getFirst({

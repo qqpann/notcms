@@ -34,16 +34,30 @@ function isPropertyOptions(value: unknown, properties: Properties): boolean {
   );
 }
 
+function isPropertyRelations(value: unknown, properties: Properties): boolean {
+  return (
+    isPlainObject(value) &&
+    Object.entries(value).every(
+      ([key, databaseId]) =>
+        Object.prototype.hasOwnProperty.call(properties, key) &&
+        properties[key] === "relation" &&
+        typeof databaseId === "string"
+    )
+  );
+}
+
 function isSchemaEntry(entry: unknown): entry is Schema[string] {
   return (
     isPlainObject(entry) &&
     Object.keys(entry).every((key) =>
-      ["id", "properties", "options"].includes(key)
+      ["id", "properties", "options", "relations"].includes(key)
     ) &&
     typeof entry.id === "string" &&
     isProperties(entry.properties) &&
     (entry.options === undefined ||
-      isPropertyOptions(entry.options, entry.properties))
+      isPropertyOptions(entry.options, entry.properties)) &&
+    (entry.relations === undefined ||
+      isPropertyRelations(entry.relations, entry.properties))
   );
 }
 

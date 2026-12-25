@@ -108,13 +108,25 @@ Some Notion property types are left out of the generated schema, and `pull` list
 
 ## Choice types
 
-The CLI automatically requests choice metadata with `?include=options`. Older CLIs keep receiving schemas without options, so their generated modules remain compatible with older SDKs.
+The CLI automatically requests choice metadata with `include=options`. Older CLIs keep receiving schemas without options, so their generated modules remain compatible with older SDKs.
 
 The optional per-database `options` field contains names for `select`, `status`, and `multi_select` properties. Generated schemas use `as const satisfies Schema`, so a select or status with `options: { language: ["en", "ja"] }` becomes `"en" | "ja" | null`. A multi-select becomes `("en" | "ja")[] | null`. These choices also constrain `where` operands.
 
 A known empty option list yields `null` for select/status and `never[] | null` for multi-select. Older schemas without options retain `string | null` or `string[] | null`. The API omits options until metadata has been fetched; normal database sync or the service backfill populates it.
 
 After changing options in Notion, sync the database and run `notcms pull` again. Pull reports added and removed choices, including metadata becoming available. Types describe the pulled snapshot; the SDK does not coerce or discard an unknown runtime value.
+
+## Related databases
+
+The optional per-database `relations` field maps each relation property to the ID of the database it points to:
+
+```typescript
+relations: { author: "def456..." },
+```
+
+The SDK uses it to type [`expand`](/en/usage/list#return-related-pages), which returns related pages instead of page IDs. Only relations to databases in the same NotCMS workspace are listed. Add the related database in the dashboard and pull again when a relation is missing.
+
+`notcms` 1.2.0 and later write this field. After updating from an older version, `pull --check` reports the schema as stale until you run `notcms pull` once, if any database has such a relation.
 
 
 [Check schemas in CI](/en/cli-commands/schema-ci)

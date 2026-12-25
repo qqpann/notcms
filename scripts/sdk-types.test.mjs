@@ -50,12 +50,19 @@ const schema = {
       state: "status",
       tags: "multi_select",
       published: "checkbox",
+      writers: "relation",
     },
     options: {
       language: ["en", "ja"],
       state: ["Draft", "Published"],
       tags: ["AI", "Web"],
     },
+    relations: { writers: "people_fixture" },
+  },
+  people: {
+    id: "people_fixture",
+    properties: { role: "select" },
+    options: { role: ["Editor", "Author"] },
   },
 } as const;
 
@@ -72,13 +79,20 @@ export async function readBlog() {
   });
   const [page] = await client.query.blog.get("page");
   const [first] = await client.query.blog.getFirst();
-  if (!pages?.[0] || !pagesWithContent?.[0] || !page || !first) return;
+  const [expanded] = await client.query.blog.get("page", {
+    expand: ["writers"],
+  });
+  if (!pages?.[0] || !pagesWithContent?.[0] || !page || !first || !expanded?.properties.writers) return;
 
   const language: "en" | "ja" | null = pages[0].properties.language;
   const state: "Draft" | "Published" | null = page.properties.state;
   const tags: ("AI" | "Web")[] | null = first.properties.tags;
   const published: boolean | null = first.properties.published;
   const content: string = pagesWithContent[0].content;
+  const writers: string[] | null = page.properties.writers;
+  const role: "Editor" | "Author" | null = expanded.properties.writers[0].properties.role;
+  // @ts-expect-error a related page keeps the select choices of its database
+  const otherRole: typeof expanded.properties.writers[0]["properties"]["role"] = "Reader";
   // @ts-expect-error list() keeps the select choices
   const otherLanguage: (typeof pages)[number]["properties"]["language"] = "fr";
   // @ts-expect-error get() keeps the status choices
@@ -87,7 +101,7 @@ export async function readBlog() {
   const otherTags: typeof first.properties.tags = ["Other"];
   // @ts-expect-error list() omits content unless it is included
   pages[0].content;
-  return [language, state, tags, published, content, otherLanguage, otherState, otherTags];
+  return [language, state, tags, published, content, writers, role, otherRole, otherLanguage, otherState, otherTags];
 }
 `;
 

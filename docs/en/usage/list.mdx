@@ -154,14 +154,60 @@ export async function loadPosts(cursor: string | null) {
 ```
 
 Start with `null`, and pass `nextCursor` back for the next batch. It is `null`
-after the last page. Keep `where`, `sort` and `include` the same between calls.
+after the last page. Keep `where`, `sort`, `include` and `expand` the same between calls.
 Pages added or removed in the meantime do not make the remaining pages repeat or
 go missing. A page whose sort value changes in the meantime can move across the
 boundary. Do not store cursors; their format can change.
 
-## Retrieve related pages by ID
+## Return related pages
 
-A relation contains Notion page IDs. Retrieve the related pages from a database you select, with at most 100 IDs per call:
+A relation property contains Notion page IDs. Pass its name in `expand` to get
+the related pages instead, in the same request:
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+const [posts, error] = await nc.query.blog.list({
+  where: { published: true },
+  expand: ["writers"],
+});
+if (error) throw error;
+
+for (const post of posts) {
+  const names = post.properties.writers?.map((writer) => writer.title) ?? [];
+  console.log(post.title, names.join(", "));
+}
+```
+
+Each related page has its `id`, `title` and `properties`, typed with the schema
+of its own database. The pages keep the order of the relation in Notion. Deleted
+or unsynced pages are left out, and a relation without a value is `null`.
+
+- `expand` also works with [`get` and `getFirst`](/en/usage/get), and with `include`, `limit`, `batchSize` and `paginate`.
+- Only one level is expanded: the relations of a related page stay IDs. Related pages have no `content`.
+- The related database must be added to the same NotCMS workspace. `notcms pull` lists the relations you can expand as [`relations`](/en/cli-commands/pull#related-databases) in the generated schema.
+- You can expand up to 10 properties per call.
+
+To name the type of an expanded page, for example for a component:
+
+{/* docs-check */}
+```typescript
+import type { InferExpandedProperties, Page } from "notcms";
+import type { schema } from "./notcms/schema";
+
+type Post = Page<
+  InferExpandedProperties<typeof schema, typeof schema.blog, "writers">
+>;
+```
+
+<Note>
+`expand` is available in NotCMS 1.2.0 and later. After updating the package, run `notcms pull` again to add `relations` to your schema.
+</Note>
+
+## Retrieve pages by ID
+
+`id: { in: [...] }` returns the pages with the given page IDs, with at most 100 IDs per call. Use it when you need the `content` of related pages, or have page IDs from elsewhere:
 
 ```typescript
 const [posts, postsError] = await nc.query.blog.list({ where: { published: true } });
@@ -178,7 +224,7 @@ const orderedWriters = ids.flatMap(id => {
 
 If there are more than 100 unique IDs, split them into batches of 100. An empty list returns no pages; more than 100 IDs returns HTTP 400. Unknown, deleted, unsynced, and out-of-scope pages are omitted. IDs are deduplicated and UUID hyphens/case are normalized. Responses use the normal sort order, not the input order; use a Map to restore the relation order as above (canonical IDs returned by Notion and NotCMS match).
 
-The returned properties are typed for the selected database. No recursive expansion occurs, so self-references or cycles do not issue extra requests. `id: { in: [...] }` targets page IDs. A schema property named `id` still supports its regular conditions such as `id: { equals: "custom-value" }`.
+The returned properties are typed for the selected database. `id: { in: [...] }` targets page IDs. A schema property named `id` still supports its regular conditions such as `id: { equals: "custom-value" }`.
 
 For error tuples, HTTP 429, and retry guidance, see [Errors and Rate Limits](/en/usage/errors-and-rate-limits).
 

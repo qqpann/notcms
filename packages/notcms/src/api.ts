@@ -43,7 +43,7 @@ export const apiRoutes = {
     apiUrl("ws", wsId, "db", dbId, "pages", pageId),
   schema: (wsId: string): URL => {
     const url = apiUrl("ws", wsId, "schema");
-    url.searchParams.set("include", "options");
+    url.searchParams.set("include", "options,relations");
     return url;
   },
   cliDeviceAuthorization: (): URL => apiUrl("cli", "device", "authorization"),
@@ -79,6 +79,11 @@ export type ApiBody<T> = {
   data: T;
   /** Sent by page lists requested with `limit`. */
   nextCursor?: string | null;
+  /**
+   * Sent for requests with `expand`: for each expanded property, the related
+   * pages, each page once and in no particular order.
+   */
+  related?: Record<string, { id: string }[]>;
 };
 
 /**
