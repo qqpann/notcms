@@ -119,6 +119,7 @@ dist
 # Compiled code
 dist/
 dist-demos/
+.wrangler/
 
 # examples
 examples/*

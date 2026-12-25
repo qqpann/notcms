@@ -6,8 +6,8 @@
 //   /ja/blog/  /ja/company/  /ja/help/ Japanese
 //
 // CI runs it to check that each template builds in both languages, works under
-// a base path, and has no broken links. DEMOS_URL sets the public address.
-// demos.wrangler.jsonc publishes the result at https://demo.notcms.com.
+// a base path, and has no broken links. wrangler.jsonc publishes the result at
+// https://demo.notcms.com. DEMOS_URL sets another address.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -37,7 +37,7 @@ const REPOSITORY = "https://github.com/qqpann/notcms/tree/main/examples";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = path.resolve(process.argv[2] ?? path.join(root, "dist-demos"));
-const origin = new URL(process.env.DEMOS_URL ?? "https://example.com").origin;
+const origin = new URL(process.env.DEMOS_URL ?? "https://demo.notcms.com").origin;
 const run = promisify(execFile);
 
 /** /company/ in English and /ja/company/ in Japanese. */
