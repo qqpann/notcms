@@ -8,7 +8,7 @@
     "build:ci": "node scripts/build-ci.mjs",
     "start": "next start",
     "test": "node --test --experimental-strip-types lib/markdown.test.mjs",
-    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "clsx": "2.1.1",

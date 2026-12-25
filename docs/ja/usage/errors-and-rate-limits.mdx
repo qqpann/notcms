@@ -15,6 +15,48 @@ if (error) {
 }
 ```
 
+API がエラーのステータスを返したとき、エラーは `NotCMSError` です。`Error` を継承し、次のフィールドを持ちます。
+
+| フィールド | 値 |
+| --- | --- |
+| `status` | HTTP ステータスコード（例：`404`） |
+| `statusText` | HTTP ステータステキスト |
+| `body` | レスポンスボディ。JSON のときはパースした値（例：`{ error: "rate_limited" }`）、それ以外はテキスト |
+
+```typescript
+import { NotCMSError } from "notcms";
+
+const [post, error] = await nc.query.blog.get("page-id-123");
+
+if (error instanceof NotCMSError && error.status === 404) {
+  // 独自の「見つかりません」ページを表示する
+}
+```
+
+ネットワークエラーなど、HTTP レスポンスがない失敗は通常の `Error` です。成功ステータスでも、本文に正しい `data` がないときは同じく通常の `Error` になります。
+
+## エラーのログ出力
+
+既定では、クライアントは各エラーを `console.error` にも出力します。変更するには `onError` を渡します。
+
+```typescript
+import { Client } from "notcms";
+import { schema } from "./notcms/schema";
+
+// ログ出力を止める（例：404 をアプリ側で処理する場合）
+export const nc = new Client({ schema, onError: null });
+
+// または、独自のロガーに送る
+export const ncWithLogger = new Client({
+  schema,
+  onError: (error) => {
+    console.warn("NotCMS request failed:", error.message);
+  },
+});
+```
+
+`onError` が変えるのはログ出力だけです。クエリは引き続きタプルでエラーを返します。
+
 ## レート制限
 
 コンテンツ API（スキーマ、一覧、詳細の取得）には、悪用を防ぐためのレート制限があります。上限はすべてのプランで同じです。

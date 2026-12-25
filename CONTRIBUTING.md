@@ -41,9 +41,12 @@ This project uses [Changesets](https://github.com/changesets/changesets) for ver
 
 ### TypeScript toolchain
 
-Run `pnpm typecheck` to check all workspaces with TypeScript 7.0.2. The SDK,
-Sync Action and blog scripts explicitly invoke the workspace-root compiler;
-`notcms-kit` also uses TypeScript 7.
+Run `pnpm typecheck` to check all workspaces with TypeScript 7.0.2. The SDK
+and Sync Action scripts explicitly invoke the workspace-root compiler;
+`notcms-kit` also uses TypeScript 7. The blog template's own `typecheck`
+script runs its local TypeScript 6 (`tsc --noEmit`) so that it works in a
+project created with `create-next-app -e`; the root script then checks the
+template with TypeScript 7 through `pnpm typecheck:template-ts7`.
 
 The SDK, Sync Action and blog retain TypeScript 6.0.3 as a build dependency.
 The documentation checker, tsup declaration bundler, ncc and Next.js use its
@@ -51,7 +54,8 @@ JavaScript compiler API, which TypeScript 7 does not provide. Keep these local
 pins until those tools support the native compiler. Their build-time checks
 remain enabled in addition to TypeScript 7 typechecking. Running a bare `tsc`
 inside those packages uses the compatibility compiler; use the package's
-`typecheck` script for TypeScript 7.
+`typecheck` script for TypeScript 7 (for the blog template, the root
+`pnpm typecheck:template-ts7`).
 
 ### How to add a changeset
 
