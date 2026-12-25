@@ -7,6 +7,7 @@
 //
 // CI runs it to check that each template builds in both languages, works under
 // a base path, and has no broken links. DEMOS_URL sets the public address.
+// demos.wrangler.jsonc publishes the result at https://demo.notcms.com.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -51,8 +52,21 @@ await Promise.all(
   })
 );
 
-// Search engines should not list fictional businesses.
-await writeFile(path.join(output, "_headers"), "/*\n  X-Robots-Tag: noindex\n");
+// Search engines should not list fictional businesses. Astro puts a hash in the
+// names of the files in _astro, so browsers can keep them.
+const demoPaths = LANGUAGES.flatMap((lang) =>
+  Object.keys(TEMPLATES).map((name) => demoPath(name, lang))
+);
+await writeFile(
+  path.join(output, "_headers"),
+  [
+    "/*\n  X-Robots-Tag: noindex\n",
+    ...demoPaths.map(
+      (demo) =>
+        `${demo}_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n`
+    ),
+  ].join("")
+);
 await writeFile(
   path.join(output, "_redirects"),
   "/ https://www.notcms.com/templates 302\n/ja/ https://www.notcms.com/ja/templates 302\n"
