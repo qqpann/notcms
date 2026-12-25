@@ -42,9 +42,7 @@ type StaleSchemaResult = {
 };
 
 export type PullSchemaResult =
-  | WrittenSchemaResult
-  | UpToDateSchemaResult
-  | StaleSchemaResult;
+  WrittenSchemaResult | UpToDateSchemaResult | StaleSchemaResult;
 
 /**
  * Fetch the workspace schema and either write it locally or compare it with
