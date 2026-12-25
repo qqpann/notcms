@@ -73,6 +73,35 @@ async function checkListInclude(client: Client<typeof schema>) {
 }
 void checkListInclude;
 
+// Checked by tsc without making network requests.
+async function checkPagination(client: Client<typeof schema>) {
+  const [listed] = await client.query.blog.list({
+    limit: 10,
+    batchSize: 5,
+    include: ["content"],
+  });
+  expectTypeOf(listed!).toEqualTypeOf<
+    (typeof client.query.blog.$inferPage)[]
+  >();
+  const [batch] = await client.query.blog.paginate({ limit: 10, cursor: null });
+  expectTypeOf(batch!).toEqualTypeOf<{
+    pages: typeof client.query.blog.$inferPages;
+    nextCursor: string | null;
+  }>();
+  const [withContent] = await client.query.blog.paginate({
+    include: ["content"],
+    cursor: batch?.nextCursor,
+  });
+  expectTypeOf(withContent!.pages).toEqualTypeOf<
+    (typeof client.query.blog.$inferPage)[]
+  >();
+  // @ts-expect-error a cursor needs paginate()
+  client.query.blog.list({ cursor: "c1" });
+  // @ts-expect-error getFirst always reads one page
+  client.query.blog.getFirst({ limit: 2 });
+}
+void checkPagination;
+
 function checkInvalidQueries(client: Client<typeof schema>) {
   client.query.blog.getFirst({
     where: { published: true },

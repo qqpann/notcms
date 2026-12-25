@@ -75,11 +75,51 @@ export type ListOptions<TDatabase extends Schema[string]> = {
 /** Extra fields that `list()` can include in each page. */
 export type ListInclude = "content";
 
-/** Options for `list()`: `ListOptions` plus fields to include in each page. */
+type IncludeOption<TInclude extends readonly ListInclude[]> = {
+  /** Include each page's Markdown `content`, as `get()` and `getFirst()` do. */
+  include?: TInclude;
+};
+
+/**
+ * Options for `list()`: `ListOptions` plus fields to include in each page and
+ * how many pages to fetch.
+ */
 export type ListPagesOptions<
   TDatabase extends Schema[string],
   TInclude extends readonly ListInclude[] = readonly ListInclude[],
-> = ListOptions<TDatabase> & {
-  /** Include each page's Markdown `content`, as `get()` and `getFirst()` do. */
-  include?: TInclude;
+> = ListOptions<TDatabase> &
+  IncludeOption<TInclude> & {
+    /**
+     * Return at most this many pages, counted after `where` and `sort`.
+     * Without it, `list()` returns every matching page.
+     */
+    limit?: number;
+    /**
+     * Fetch the pages in several requests of at most this many pages each,
+     * instead of one request. The result is the same. Use it when the pages
+     * are too large for one response, for example with their content.
+     */
+    batchSize?: number;
+  };
+
+/** Options for `paginate()`. */
+export type PaginateOptions<
+  TDatabase extends Schema[string],
+  TInclude extends readonly ListInclude[] = readonly ListInclude[],
+> = ListOptions<TDatabase> &
+  IncludeOption<TInclude> & {
+    /** Return at most this many pages per call. Defaults to 100. */
+    limit?: number;
+    /**
+     * `nextCursor` from the previous call. Omit it, or pass `null`, to start
+     * from the first page.
+     */
+    cursor?: string | null;
+  };
+
+/** The result of `paginate()`. */
+export type PageBatch<TPages> = {
+  pages: TPages;
+  /** Pass it as `cursor` to get the next pages. `null` after the last page. */
+  nextCursor: string | null;
 };

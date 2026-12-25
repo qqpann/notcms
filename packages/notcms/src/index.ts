@@ -3,6 +3,8 @@ export type {
   ListInclude,
   ListOptions,
   ListPagesOptions,
+  PageBatch,
+  PaginateOptions,
   Sort,
   Where,
 } from "./query";

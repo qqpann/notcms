@@ -1,5 +1,11 @@
-import { apiFetch, apiRoutes, readApiData } from "./api";
-import type { ListInclude, ListOptions, ListPagesOptions } from "./query";
+import { type ApiBody, apiFetch, apiRoutes, readApiBody } from "./api";
+import type {
+  ListInclude,
+  ListOptions,
+  ListPagesOptions,
+  PageBatch,
+  PaginateOptions,
+} from "./query";
 import type { InferDatabaseProperties, Page, Pages, Schema } from "./types";
 import { getEnv } from "./utils/env";
 
@@ -15,6 +21,16 @@ import { getEnv } from "./utils/env";
 type QueryResult<T> =
   | readonly [T, null, Response]
   | readonly [undefined, Error, Response | undefined];
+
+/** The pages of a list request, with `content` when it is included. */
+type ListedPages<
+  TDatabase extends Schema[string],
+  TInclude extends readonly ListInclude[],
+> = "content" extends TInclude[number]
+  ? Page<InferDatabaseProperties<TDatabase>>[]
+  : Pages<InferDatabaseProperties<TDatabase>>;
+
+const DEFAULT_BATCH_SIZE = 100;
 
 class DatabaseHandler<TDatabase extends Schema[string]> {
   constructor(
@@ -32,19 +48,29 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   declare readonly $inferPages: Pages<InferDatabaseProperties<TDatabase>>;
 
   // common function to fetch data
-  private async fetch<T>(
+  private fetch<T>(
     createUrl: () => string | URL,
     method: "GET"
   ): Promise<QueryResult<T>> {
+    return this.fetchBody<T, T>(createUrl, method, (body) => body.data);
+  }
+
+  // Reads the result from the response body. An error thrown by `read` becomes
+  // the error tuple, like a failed request.
+  private async fetchBody<T, TResult>(
+    createUrl: () => string | URL,
+    method: "GET",
+    read: (body: ApiBody<T>) => TResult
+  ): Promise<QueryResult<TResult>> {
     let response: Response | undefined;
     try {
       response = await apiFetch(createUrl(), {
         method,
         secretKey: this.secretKey,
       });
-      const data = await readApiData<T>(response);
+      const result = read(await readApiBody<T>(response));
 
-      return [data, null, response] as const;
+      return [result, null, response] as const;
     } catch (error) {
       console.error("Failed to fetch data:", error);
       return [
@@ -60,6 +86,10 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    * Pages omit `content` unless `include: ["content"]` is passed, which returns
    * each page's Markdown content in the same request.
    *
+   * Returns every matching page unless `limit` is passed. Pass `batchSize` to
+   * fetch them in several requests; the third tuple value is then the last
+   * response.
+   *
    * @template TDatabase - The database schema.
    * @returns {Promise<[Pages<InferDatabaseProperties<TDatabase>>, null, Response] | [undefined, Error, Response | undefined]>}
    * - A Promise that resolves to either:
@@ -74,24 +104,88 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    */
   list<const TInclude extends readonly ListInclude[] = []>(
     options?: ListPagesOptions<TDatabase, TInclude>
-  ): Promise<
-    QueryResult<
-      "content" extends TInclude[number]
-        ? Page<InferDatabaseProperties<TDatabase>>[]
-        : Pages<InferDatabaseProperties<TDatabase>>
-    >
-  > {
-    return this.fetch<
-      "content" extends TInclude[number]
-        ? Page<InferDatabaseProperties<TDatabase>>[]
-        : Pages<InferDatabaseProperties<TDatabase>>
-    >(() => {
+  ): Promise<QueryResult<ListedPages<TDatabase, TInclude>>> {
+    if (options?.batchSize !== undefined) {
+      return this.listInBatches(options, options.batchSize);
+    }
+    return this.fetch<ListedPages<TDatabase, TInclude>>(() => {
       const url = this.pagesUrl(options);
-      if (options?.include?.includes("content")) {
-        url.searchParams.set("include", "content");
+      if (options?.limit !== undefined) {
+        url.searchParams.set("limit", String(options.limit));
       }
-      return url.toString();
+      return url;
     }, "GET");
+  }
+
+  private async listInBatches<const TInclude extends readonly ListInclude[]>(
+    options: ListPagesOptions<TDatabase, TInclude>,
+    batchSize: number
+  ): Promise<QueryResult<ListedPages<TDatabase, TInclude>>> {
+    const { where, sort, include, limit = Number.POSITIVE_INFINITY } = options;
+    let pages: ListedPages<TDatabase, TInclude>[number][] = [];
+    let cursor: string | null = null;
+    while (true) {
+      const [batch, error, response]: QueryResult<
+        PageBatch<ListedPages<TDatabase, TInclude>>
+      > = await this.paginate({
+        where,
+        sort,
+        include,
+        limit: Math.min(batchSize, limit - pages.length),
+        cursor,
+      });
+      if (error !== null) return [undefined, error, response] as const;
+      pages = pages.concat(batch.pages);
+      cursor = batch.nextCursor;
+      if (cursor === null || pages.length >= limit) {
+        return [
+          pages as ListedPages<TDatabase, TInclude>,
+          null,
+          response,
+        ] as const;
+      }
+    }
+  }
+
+  /**
+   * Retrieves one batch of the pages that `list()` returns, and where to
+   * continue. Use it when the pages are read across separate calls, such as a
+   * "load more" button; to read every page at once, use `list()`.
+   *
+   * Resolves to `{ pages, nextCursor }`. Pass `nextCursor` as `cursor`, with
+   * the same options, to get the next batch, until it is `null`. Pages added
+   * or removed between calls do not make the remaining pages repeat or go
+   * missing.
+   */
+  paginate<const TInclude extends readonly ListInclude[] = []>(
+    options?: PaginateOptions<TDatabase, TInclude>
+  ): Promise<QueryResult<PageBatch<ListedPages<TDatabase, TInclude>>>> {
+    return this.fetchBody<
+      ListedPages<TDatabase, TInclude>,
+      PageBatch<ListedPages<TDatabase, TInclude>>
+    >(
+      () => {
+        const url = this.pagesUrl(options);
+        url.searchParams.set(
+          "limit",
+          String(options?.limit ?? DEFAULT_BATCH_SIZE)
+        );
+        if (options?.cursor != null) {
+          url.searchParams.set("cursor", options.cursor);
+        }
+        return url;
+      },
+      "GET",
+      ({ data, nextCursor }) => {
+        // Treating a missing cursor as the end would silently drop pages.
+        if (nextCursor === undefined) {
+          throw new Error(
+            "The NotCMS API response has no nextCursor, so there is no way to tell whether more pages exist."
+          );
+        }
+        return { pages: data, nextCursor };
+      }
+    );
   }
 
   /**
@@ -106,8 +200,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
     const [pages, error, response] = await this.fetch<
       Page<InferDatabaseProperties<TDatabase>>[]
     >(() => {
-      const url = this.pagesUrl(options);
-      url.searchParams.set("include", "content");
+      const url = this.pagesUrl({ ...options, include: ["content"] });
       url.searchParams.set("limit", "1");
       return url.toString();
     }, "GET");
@@ -115,13 +208,18 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
     return [pages.length > 0 ? pages[0] : null, null, response] as const;
   }
 
-  private pagesUrl(options?: ListOptions<TDatabase>) {
+  private pagesUrl(
+    options?: ListOptions<TDatabase> & { include?: readonly ListInclude[] }
+  ) {
     const url = apiRoutes.pages(this.workspaceId, this.databaseId);
     if (options?.where !== undefined) {
       url.searchParams.set("filter", JSON.stringify(options.where));
     }
     if (options?.sort !== undefined) {
       url.searchParams.set("sort", JSON.stringify(options.sort));
+    }
+    if (options?.include?.includes("content")) {
+      url.searchParams.set("include", "content");
     }
     return url;
   }
