@@ -7,8 +7,8 @@
     "build": "astro build"
   },
   "dependencies": {
-    "astro": "7.5.2",
+    "astro": "7.5.3",
     "notcms": "workspace:*",
-    "vite": "8.4.4"
+    "vite": "8.4.5"
   }
 }
