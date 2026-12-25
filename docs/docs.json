@@ -70,6 +70,7 @@
             "pages": [
               "en/cli-commands/init",
               "en/cli-commands/pull",
+              "en/cli-commands/skills",
               "en/cli-commands/migration",
               "en/cli-commands/schema-ci"
             ]
@@ -106,6 +107,7 @@
             "pages": [
               "ja/cli-commands/init",
               "ja/cli-commands/pull",
+              "ja/cli-commands/skills",
               "ja/cli-commands/migration",
               "ja/cli-commands/schema-ci"
             ]

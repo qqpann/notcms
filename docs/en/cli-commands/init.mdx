@@ -18,10 +18,11 @@ npx notcms init
 2. Creates `notcms.config.json`
 3. Loads existing credentials from `.env`, `.env.local`, or `.dev.vars`
 4. If credentials are missing, offers browser login and saves them to `.env.local`
-5. Ensures `notcms` is both a direct project dependency and resolvable
-6. Asks which databases to include, if the workspace has more than one
-7. Pulls the schema automatically
-8. Prints a first query using the generated `nc` client
+5. Offers the [NotCMS skill](/en/cli-commands/skills) if the project uses an AI coding agent
+6. Ensures `notcms` is both a direct project dependency and resolvable
+7. Asks which databases to include, if the workspace has more than one
+8. Pulls the schema automatically
+9. Prints a first query using the generated `nc` client
 
 If you decline browser login, the config file remains available and the command
 shows how to run `notcms login` later. It does not attempt to pull without

@@ -1,0 +1,50 @@
+---
+title: skills
+description: AIコーディングエージェントにNotCMSの使い方を伝える
+---
+
+スキルは、AIコーディングエージェントが作業に関係するときに読むMarkdownファイルです。
+NotCMSのスキルには、コンテンツの取得、生成スキーマの更新、シークレットキーをサーバー側に
+留めること、非公開ページの除外をまとめています。追加は任意で、なくてもSDKとほかのコマンドは
+そのまま使えます。
+
+```bash
+npx notcms skills
+```
+
+<Note>
+`skills`は`notcms` 1.2.0以降で利用できます。
+</Note>
+
+## 追加先を選ぶ
+
+保存先の一覧を表示し、プロジェクトですでに使っているエージェントのものを最初から選んでおきます。
+書き込むのは、選んだファイルだけです。
+
+| 対象 | ファイル | 読み込むエージェント |
+| --- | --- | --- |
+| `claude` | `.claude/skills/notcms/SKILL.md` | Claude Code |
+| `agents` | `.agents/skills/notcms/SKILL.md` | Codex、Cursor、GitHub Copilotなど |
+
+エージェントのセッションなど、端末で対話できない環境では対象を指定します。
+指定しなければ、対象の一覧を表示するだけで何も書き込みません。
+
+```bash
+npx notcms skills claude agents
+```
+
+[`init`](/ja/cli-commands/init)も、プロジェクトにエージェントのファイルがあれば同じことを確認します。
+追加したファイルをコミットすると、チームで共有できます。
+
+ほかのエージェントでは、[`skills`](https://github.com/vercel-labs/skills) CLIを使って、
+同じスキルをNotCMSのリポジトリから追加できます：
+
+```bash
+npx skills add qqpann/notcms
+```
+
+## スキルを更新する
+
+`notcms`には、そのバージョンに合ったスキルが入っています。`notcms`を更新したら、
+`npx notcms skills`をもう一度実行します。プロジェクトのファイルと内容が違う場合は、
+置き換える前に確認します。対話できない環境では、ファイルを残して終了コード1で終わります。
