@@ -1,0 +1,79 @@
+---
+title: login
+description: ブラウザでログインし、NotCMSの認証情報を環境ファイルへ保存
+---
+
+## 概要
+
+`login`コマンドは、ブラウザ経由でCLIをNotCMSにログインさせ、ワークスペースの認証情報を
+環境ファイルへ保存します。
+
+```bash
+npx notcms login
+```
+
+認証情報がない場合は`init`がブラウザログインを提案します。ワークスペースを切り替えるとき、
+キーを入れ替えるとき、別のファイルへ保存したいときに`login`を単独で実行します。
+
+## 実行内容
+
+1. ブラウザでNotCMSのダッシュボードを開き、確認コードを表示
+2. ブラウザでコードを確認し、ワークスペースを選ぶまで待機
+3. `NOTCMS_SECRET_KEY`と`NOTCMS_WORKSPACE_ID`を`.env.local`へ保存
+4. 次に`notcms pull`を実行するよう案内
+
+ブラウザが開かない場合は、アクセスするURLを表示します。ファイル内の既存の
+`NOTCMS_SECRET_KEY`と`NOTCMS_WORKSPACE_ID`の行はその場で置き換え、ほかの行は残します。
+macOSとLinuxではファイルを所有者だけが読める権限にし、`.gitignore`が環境ファイルを
+無視していないように見える場合は警告します。
+
+`login`は、認証情報が設定済みでも常に新しいブラウザログインを始めます。
+両方の変数が使える場合、ほかのコマンドに`login`は不要です。
+
+## オプション
+
+| オプション | 説明 | デフォルト |
+| --- | --- | --- |
+| `-w, --write <PATH>` | 認証情報を保存する環境ファイル | `.env.local` |
+| `-e, --env <PATH>` | 読み込むカンマ区切りの環境ファイルパス | `.env,.env.local,.dev.vars` |
+
+## 例
+
+### ログインしてスキーマを取得する
+
+```bash
+npx notcms login
+npx notcms pull
+```
+
+### Cloudflare Workers向けに保存する
+
+Wranglerはローカルのシークレットを`.dev.vars`から読みます。ほかのコマンドも既定でこのファイルを読み込みます。
+
+```bash
+npx notcms login --write .dev.vars
+```
+
+## ブラウザを使わない場合
+
+ブラウザログインは必須ではありません。CI、コンテナ、リモートやエージェントのセッション、
+追加のGitワークツリーでは、[ダッシュボード](https://dash.notcms.com)の
+**Workspace Secrets**でシークレットを作成し、2つの変数を設定します。
+
+```bash
+NOTCMS_SECRET_KEY=ncsec_xxx
+NOTCMS_WORKSPACE_ID=xxx
+```
+
+`init`と`pull`は環境変数または環境ファイルから読み込み、両方がそろっていればブラウザを開きません。
+
+## トラブルシューティング
+
+| メッセージ | 対処 |
+| --- | --- |
+| `Login was denied.` | ブラウザで拒否されました。`login`を再実行してください。 |
+| `Login timed out. Run the command again to retry.` | 確認前にコードの期限が切れました。`login`を再実行してください。 |
+| `Failed to start browser login. Please try again.` | CLIがNotCMSに接続できませんでした。ネットワークやプロキシを確認して再試行してください。 |
+
+シークレットキーは、ワークスペースの同期済みコンテンツを読み取れます。サーバー側だけで使い、
+環境ファイルをコミットしたり、ブラウザのコードに渡したりしないでください。

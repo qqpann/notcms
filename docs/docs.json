@@ -62,6 +62,7 @@
               "en/usage/initializing-client",
               "en/usage/list",
               "en/usage/get",
+              "en/usage/schema-and-types",
               "en/usage/errors-and-rate-limits"
             ]
           },
@@ -69,6 +70,7 @@
             "group": "CLI Commands",
             "pages": [
               "en/cli-commands/init",
+              "en/cli-commands/login",
               "en/cli-commands/pull",
               "en/cli-commands/migration",
               "en/cli-commands/schema-ci",
@@ -100,6 +102,7 @@
               "ja/usage/initializing-client",
               "ja/usage/list",
               "ja/usage/get",
+              "ja/usage/schema-and-types",
               "ja/usage/errors-and-rate-limits"
             ]
           },
@@ -107,6 +110,7 @@
             "group": "CLI Commands",
             "pages": [
               "ja/cli-commands/init",
+              "ja/cli-commands/login",
               "ja/cli-commands/pull",
               "ja/cli-commands/migration",
               "ja/cli-commands/schema-ci",

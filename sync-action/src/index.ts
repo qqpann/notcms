@@ -1,5 +1,5 @@
 import * as core from "@actions/core";
-import { handleOnChange } from "./git.js";
+import { handleOnChange, syncScopeKey } from "./git.js";
 import { pull } from "./pull.js";
 
 async function run(): Promise<void> {
@@ -44,7 +44,8 @@ async function run(): Promise<void> {
       result.filesWritten,
       result.filesGenerated,
       result.generatedNotCmsIds,
-      result.seenNotCmsIds
+      result.seenNotCmsIds,
+      syncScopeKey(workspaceId, filePath)
     );
 
     if (onChangeResult.pullRequestUrl) {

@@ -18,10 +18,10 @@ beforeAll(async () => {
 });
 
 describe("CLI pull output paths", () => {
+  // The output path and the credential source are independent, so each case
+  // covers one of each. Every case builds a project and runs the CLI twice.
   it.each([
     ["schema.ts", "process"],
-    ["src/notcms/schema.ts", "process"],
-    ["schema.ts", "file"],
     ["src/notcms/schema.ts", "file"],
   ])(
     "writes a schema at %s with %s credentials through the packaged CLI",

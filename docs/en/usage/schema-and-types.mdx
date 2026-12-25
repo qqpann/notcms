@@ -1,0 +1,121 @@
+---
+title: Schema and Types
+description: How Notion property types map to TypeScript, and how to reuse the inferred page types
+---
+
+`notcms pull` writes a schema module that lists each database's ID and property
+types. The SDK reads those types to infer the shape of every page it returns.
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+type BlogPost = typeof nc.query.blog.$inferPage;
+type BlogPostList = typeof nc.query.blog.$inferPages;
+
+function postUrl(post: BlogPostList[number]) {
+  return `/blog/${post.properties.slug ?? post.id}`;
+}
+
+function wordCount(post: BlogPost) {
+  return post.content.split(/\s+/).length;
+}
+```
+
+## Page shape
+
+| Field | Type | Returned by |
+| --- | --- | --- |
+| `id` | `string` | `list`, `get`, `getFirst` |
+| `title` | `string` | `list`, `get`, `getFirst` |
+| `properties` | One key per schema property, typed as below | `list`, `get`, `getFirst` |
+| `content` | `string` (Markdown) | `get`, `getFirst`, and `list({ include: ["content"] })` |
+
+`$inferPage` is the type of a page with `content`. `$inferPages` is the array
+type that `list()` returns without `include`, so its items have no `content`.
+
+## Property types
+
+Every property value can be `null`, for example when the property is empty in
+Notion or has not been synchronized yet. Check for `null` before using a value.
+
+| Notion type | Schema value | TypeScript type | Value |
+| --- | --- | --- | --- |
+| Checkbox | `checkbox` | `boolean \| null` | |
+| Number | `number` | `number \| null` | |
+| Title | `title` | `string \| null` | Plain text without formatting |
+| Text | `rich_text` | `string \| null` | Plain text without formatting |
+| Select | `select` | `string \| null` | Option name; a union of names when [options](#select-and-status-options) are known |
+| Status | `status` | `string \| null` | Option name; a union of names when options are known |
+| Multi-select | `multi_select` | `string[] \| null` | Option names; a union of names when options are known |
+| URL, Email, Phone | `url`, `email`, `phone_number` | `string \| null` | |
+| Date | `date` | `string \| null` | ISO 8601 start; a range is `"<start> - <end>"` |
+| Created time, Last edited time | `created_time`, `last_edited_time` | `string \| null` | ISO 8601 timestamp |
+| Created by, Last edited by, Person | `created_by`, `last_edited_by`, `people` | `string \| null`, `string[] \| null` for `people` | User name, or the user ID when the name is unavailable |
+| Files & media | `files` | `string[] \| null` | URLs. Files uploaded to Notion are served from `api.notcms.com`; external links keep their own URL |
+| Relation | `relation` | `string[] \| null` | Related page IDs. See [retrieving related pages](/en/usage/list#retrieve-related-pages-by-id) |
+| Formula | `formula` | `string \| number \| boolean \| null` | Matches the formula result; a date result is a date string |
+| Rollup | `rollup` | `string \| number \| string[] \| null` | A number, a date string, or the rolled-up values as strings |
+| ID | `unique_id` | `string \| null` | The prefix and number joined by `_` |
+
+Notion property types that are not listed, such as Button, Place and
+Verification, are left out of the generated schema, and `pull` lists them in an
+"Unsupported properties" warning.
+
+## Select and status options
+
+Schemas pulled with a recent CLI include each database's choice names under
+`options`. The SDK then narrows `select`, `status` and `multi_select` values,
+and the operands of `where`, to those names:
+
+```typescript
+export const schema = {
+  blog: {
+    id: "your_notion_database_id",
+    properties: {
+      title: "title",
+      language: "select",
+      tags: "multi_select",
+    },
+    options: {
+      language: ["en", "ja"],
+      tags: ["AI", "Web"],
+    },
+  },
+} as const satisfies Schema;
+
+// post.properties.language: "en" | "ja" | null
+// post.properties.tags: ("AI" | "Web")[] | null
+```
+
+The types describe the schema at the time of the last pull. The SDK does not
+reject a value that was added in Notion afterwards, so after changing options,
+sync the database and run `notcms pull` again. See [pull](/en/cli-commands/pull) for how choices are
+reported.
+
+## Exported types
+
+The `notcms` package exports these types for code that works with more than
+one database:
+
+| Type | Description |
+| --- | --- |
+| `Schema` | The shape of a generated schema; use it with `satisfies` |
+| `PropertyType` | Union of the schema values in the table above |
+| `InferDatabaseProperties<T>` | The `properties` type of one database in a schema |
+| `Page<T>`, `Pages<T>` | A page with `content`, and a list of pages without it |
+| `ListOptions<T>`, `ListPagesOptions<T>` | The options of `getFirst()` and `list()` |
+| `Where<T>`, `Sort<T>` | The `where` and `sort` options; see [filter and sort](/en/usage/list#filter-and-sort) |
+
+Here `T` is one database entry of the schema, such as `typeof schema.blog`.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="List Items" icon="list" href="/en/usage/list">
+    Filter, sort, and include content
+  </Card>
+  <Card title="pull" icon="download" href="/en/cli-commands/pull">
+    Regenerate the schema after Notion changes
+  </Card>
+</CardGroup>
