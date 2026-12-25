@@ -13,6 +13,69 @@ test("renders raw HTML as text", () => {
   );
 });
 
+test("keeps only the plain tags that NotCMS writes", () => {
+  assert.match(
+    renderMarkdown("<u>under</u> and <strong>「bold」</strong>text"),
+    /<u>under<\/u> and <strong>「bold」<\/strong>text/
+  );
+  assert.match(renderMarkdown("| a |\n| - |\n| b<br>c |"), /b<br>c/);
+  for (const input of [
+    "<u onclick=alert(1)>x</u>",
+    "<strong style=color:red>x</strong>",
+    "<details open ontoggle=alert(1)>\n<summary>x</summary>\n\ntext\n\n</details>",
+    "<details>\n<summary onclick=alert(1)>x</summary>\n\ntext\n\n</details>",
+    "<details>\n<summary>x</summary>\n\nnever closed",
+  ]) {
+    assert.doesNotMatch(
+      renderMarkdown(input),
+      /<(?:u |strong |details|summary)/,
+      input
+    );
+  }
+});
+
+test("renders the summary and the body of nested toggles as Markdown", () => {
+  const output = renderMarkdown(
+    [
+      "before",
+      "",
+      "<details>",
+      "<summary>Can I *change* it?</summary>",
+      "",
+      "Yes, *you* can.",
+      "",
+      "<details>",
+      "<summary>Inner <img src=x onerror=alert(1)></summary>",
+      "- item <script>alert(1)</script>",
+      "</details>",
+      "",
+      "</details>",
+      "",
+      "after",
+    ].join("\n")
+  );
+  assert.match(
+    output,
+    /<details><summary[^>]*>Can I <em>change<\/em> it\?<\/summary><p[^>]*>Yes, <em>you<\/em> can\.<\/p><details>/
+  );
+  assert.match(output, /<summary[^>]*>Inner &lt;img[^<]*<\/summary><ul>/);
+  assert.match(output, /<\/details><\/details>\s*<p[^>]*>after<\/p>/);
+  assert.doesNotMatch(output, /<(?:img|script)/);
+});
+
+test("renders toggles in list items and titles with a line break", () => {
+  for (const marker of ["-", "1."]) {
+    // NotCMS indents the children of a list item by four spaces.
+    const output = renderMarkdown(
+      `${marker} item\n\n    <details>\n    <summary>one\n    two</summary>\n    **body**\n    \n    - x\n        - y\n    </details>\n    \n    \n\n${marker} next\n`
+    );
+    assert.match(output, /<summary[^>]*>one<br>\s*two<\/summary><p/, marker);
+    assert.match(output, /<strong[^>]*>body<\/strong><\/p><ul>/, marker);
+    assert.match(output, /<li>x\s*<ul>\s*<li>y<\/li>/, marker);
+    assert.doesNotMatch(output, /&lt;/, marker);
+  }
+});
+
 test("drops links and images with unsafe schemes", () => {
   for (const input of [
     "[x](javascript:alert(1))",

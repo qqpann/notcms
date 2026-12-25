@@ -1,13 +1,22 @@
-import { Marked, type RendererObject } from "marked";
+import {
+  Marked,
+  type RendererObject,
+  type Token,
+  type TokenizerAndRendererExtension,
+} from "marked";
 
 /**
  * Notion content is not trusted HTML: anyone who can edit the source page
  * controls it. This renderer treats raw HTML as text, escapes code, and only
  * keeps link and image URLs with a safe scheme, so the output can be passed to
- * `dangerouslySetInnerHTML` without running scripts or event handlers.
+ * `dangerouslySetInnerHTML` without running scripts or event handlers. The only
+ * exceptions are toggles and the few plain tags that NotCMS writes itself.
  */
 
 const SAFE_URL_SCHEMES = new Set(["http", "https", "mailto"]);
+
+/** Tags NotCMS writes for text styles and line breaks, without attributes. */
+const NOTCMS_TAG = /^<(?:\/?(?:u|del|em|strong)|br ?\/?)>$/;
 
 export function escapeHtml(value: string): string {
   return value
@@ -44,7 +53,7 @@ export function safeUrl(href: string): string | null {
 
 const renderer: RendererObject = {
   html({ text }) {
-    return escapeHtml(text);
+    return NOTCMS_TAG.test(text.trim()) ? text : escapeHtml(text);
   },
   paragraph({ tokens }) {
     const text = this.parser.parseInline(tokens);
@@ -89,6 +98,50 @@ const renderer: RendererObject = {
   },
 };
 
+/** Renders a Notion toggle, which NotCMS writes as `<details>`. */
+const toggle: TokenizerAndRendererExtension = {
+  name: "toggle",
+  level: "block",
+  start: (source) => source.match(/^ {0,3}<details>$/m)?.index,
+  tokenizer(source) {
+    // Inside a list item, a toggle keeps up to three spaces of indentation.
+    const open = /^( {0,3})<details>\n *<summary>([\s\S]*?)<\/summary>\n/.exec(
+      source
+    );
+    if (!open) return undefined;
+    const [{ length: bodyStart }, indent, summary] = open;
+    // Toggles can be nested, so find the closing tag at the same level.
+    const tags = /^ *<(\/?)details>$/gm;
+    tags.lastIndex = bodyStart;
+    let level = 1;
+    for (let tag = tags.exec(source); tag; tag = tags.exec(source)) {
+      level += tag[1] ? -1 : 1;
+      if (level > 0) continue;
+      const body = source
+        .slice(bodyStart, tag.index)
+        .replace(new RegExp(`^${indent}`, "gm"), "");
+      // marked only creates paragraphs at the top level, not in a list item.
+      const { top } = this.lexer.state;
+      this.lexer.state.top = true;
+      const tokens = this.lexer.blockTokens(body);
+      this.lexer.state.top = top;
+      return {
+        type: "toggle",
+        raw: source.slice(0, tags.lastIndex),
+        summary: this.lexer.inlineTokens(summary),
+        tokens,
+      };
+    }
+    return undefined;
+  },
+  renderer({ summary, tokens = [] }) {
+    const title = this.parser.parseInline(summary as Token[]);
+    const body = this.parser.parse(tokens);
+    return `<details><summary class="cursor-pointer text-white">${title}</summary>${body}</details>`;
+  },
+  childTokens: ["summary", "tokens"],
+};
+
 const markdown = new Marked({
   renderer,
   pedantic: false,
@@ -96,6 +149,7 @@ const markdown = new Marked({
   breaks: true,
   async: false,
 });
+markdown.use({ extensions: [toggle] });
 
 export function renderMarkdown(content: string): string {
   return markdown.parse(content, { async: false });
