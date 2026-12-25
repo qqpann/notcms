@@ -159,6 +159,31 @@ export const nc = new Client({
 
 生成されたスキーマのモジュールは読み込まれた時点で `process.env` を読むため、上の Vite のタブのとおり値を `process.env` へ入れてください。
 
+## 環境ごとに別のデータベースを使う
+
+生成されたスキーマはふつうのオブジェクトなので、クライアントを作るときにデータベース ID を差し替えられます。
+たとえば、ステージング環境だけ別のデータベースを読めます。
+
+{/* docs-check */}
+```typescript
+import { Client } from 'notcms';
+import { schema } from './notcms/schema';
+
+export const nc = new Client({
+  schema: {
+    ...schema,
+    blog: {
+      ...schema.blog,
+      id: process.env.NOTCMS_BLOG_DATABASE_ID ?? schema.blog.id,
+    },
+  },
+});
+```
+
+- `npx notcms pull` は生成されたスキーマのファイルを書き換えるため、このコードは自分のファイルに置きます。`nc` は、生成されたファイルではなく自分のファイルから読み込みます。
+- 型は生成されたスキーマから決まるため、2 つのデータベースのプロパティ名と型をそろえてください。
+- 別のデータベースが NotCMS の別のワークスペースにある場合は、その環境の `NOTCMS_SECRET_KEY` と `NOTCMS_WORKSPACE_ID` も設定します。
+
 ## トラブルシューティング
 
 ### よくある問題
