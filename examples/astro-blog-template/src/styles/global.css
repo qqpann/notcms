@@ -1,0 +1,123 @@
+/* Change the look of the whole site here. */
+:root {
+  --ink: #14251d;
+  --ink-soft: #52635a;
+  --paper: #ffffff;
+  --wash: #eff4ee;
+  --line: #d8e1d9;
+  --route: #ffd91a;
+
+  --font:
+    "Schibsted Grotesk", "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP",
+    "Yu Gothic", system-ui, sans-serif;
+  --page: 70rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+:lang(ja) body {
+  line-height: 1.9;
+  line-break: strict;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+:lang(ja) :is(h1, h2, h3) {
+  line-height: 1.4;
+  letter-spacing: 0;
+  word-break: auto-phrase;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--route);
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--page) + var(--gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.meta a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.meta a:hover {
+  text-decoration: underline;
+}
+
+.skip-link {
+  position: absolute;
+  left: -100vw;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: var(--route);
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}

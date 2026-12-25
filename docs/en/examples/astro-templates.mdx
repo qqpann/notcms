@@ -1,0 +1,73 @@
+---
+title: Astro templates
+description: Start a blog, a company website, or a help center from a finished site
+---
+
+Three finished sites take their content from Notion through NotCMS. Each one
+runs with sample pages, so you can look around before you connect anything.
+
+| Template | What it has |
+| --- | --- |
+| [Blog](https://github.com/qqpann/notcms/tree/main/examples/astro-blog-template) | Categories, tags, cover images, an RSS feed, scheduled posts |
+| [Company website](https://github.com/qqpann/notcms/tree/main/examples/astro-company-template) | Home page, services, news, and any other page you add in Notion |
+| [Help center](https://github.com/qqpann/notcms/tree/main/examples/astro-help-center-template) | Topics, search, a table of contents, links to your support team |
+
+All of them come with English and Japanese labels, and all of them are static
+sites that you can host anywhere.
+
+## Try a template
+
+You need Node.js 22.23.4 or later, but no NotCMS account.
+
+<CodeGroup>
+```bash Blog
+npm create astro@latest -- --template qqpann/notcms/examples/astro-blog-template
+```
+
+```bash Company website
+npm create astro@latest -- --template qqpann/notcms/examples/astro-company-template
+```
+
+```bash Help center
+npm create astro@latest -- --template qqpann/notcms/examples/astro-help-center-template
+```
+</CodeGroup>
+
+Then start the site with its sample pages:
+
+```bash
+npm run demo
+```
+
+The sample pages are Markdown files in `demo/content`. Edit one to see how the
+site shows it. `DEMO_LANG=ja npm run demo` shows the Japanese samples.
+
+## Connect your Notion pages
+
+1. Create the Notion databases that the template's README lists. The names and
+   types of the properties must match.
+2. Connect Notion in the [NotCMS dashboard](https://dash.notcms.com) and register
+   the databases.
+3. When the first sync has finished, run these commands in the project:
+
+```bash
+npx notcms login
+npx notcms pull
+npm run dev
+```
+
+`pull` writes your database IDs to `src/notcms/schema.ts`. If a property has
+another name in Notion, `npm run typecheck` lists the places to update.
+
+The site's name, contact details, and labels are in `src/site/en.ts`. For a
+Japanese site, change `src/site/index.ts` to `export const site = ja;`.
+
+## Publish and update
+
+Set `NOTCMS_SECRET_KEY`, `NOTCMS_WORKSPACE_ID`, and `SITE_URL` at your host, use
+`npm run build` as the build command, and publish the `dist` folder.
+
+These sites read Notion content while they build. After an edit has synced to
+NotCMS, build the site again to publish it. A deploy hook that runs on a schedule
+does this for you. The [Astro guide](/en/examples/astro) explains how to show
+changes without a build.

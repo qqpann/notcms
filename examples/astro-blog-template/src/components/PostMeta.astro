@@ -1,0 +1,20 @@
+---
+import { formatDate } from "../lib/date";
+import { categoryPath, type Post } from "../lib/posts";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = { post: Post; detailed?: boolean };
+const { post, detailed = false } = Astro.props;
+---
+
+<p class="meta">
+  {post.category && <a href={withBase(categoryPath(post.category))}>{post.category}</a>}
+  {
+    post.publishedAt && (
+      <time datetime={post.publishedAt}>{formatDate(post.publishedAt, site)}</time>
+    )
+  }
+  {detailed && post.author && <span>{site.labels.by(post.author)}</span>}
+  {detailed && <span>{site.labels.minutes(post.minutes)}</span>}
+</p>

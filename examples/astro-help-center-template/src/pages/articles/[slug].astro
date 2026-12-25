@@ -1,0 +1,251 @@
+---
+import "../../styles/prose.css";
+import Contact from "../../components/Contact.astro";
+import Base from "../../layouts/Base.astro";
+import { type Article, type Category, getCategories } from "../../lib/articles";
+import { formatDate } from "../../lib/date";
+import { renderMarkdown } from "../../lib/markdown";
+import { withBase } from "../../lib/url";
+import { site } from "../../site";
+
+export async function getStaticPaths() {
+  const categories = await getCategories();
+  return categories.flatMap((category) =>
+    category.articles.map((article, index) => ({
+      params: { slug: article.slug },
+      props: {
+        article,
+        category,
+        previous: category.articles[index - 1],
+        next: category.articles[index + 1],
+      },
+    }))
+  );
+}
+
+type Props = {
+  article: Article;
+  category: Category;
+  previous?: Article;
+  next?: Article;
+};
+const { article, category, previous, next } = Astro.props;
+const { labels } = site;
+
+const { html, headings } = renderMarkdown(article.content, {
+  resolveUrl: withBase,
+});
+const sections = headings.filter(({ depth }) => depth === 2);
+---
+
+<Base title={article.title} description={article.description}>
+  <div class="wrap" style={`--stock: var(--stock-${category.color})`}>
+    <nav class="sidebar" aria-label={category.name}>
+      <p><a href={withBase(category.path)}>{category.name}</a></p>
+      <ul>
+        {
+          category.articles.map(({ title, path, slug }) => (
+            <li>
+              <a href={withBase(path)} aria-current={slug === article.slug ? "page" : undefined}>
+                {title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <article>
+      <nav class="breadcrumb">
+        <a href={withBase("/")}>{labels.home}</a>
+        <a href={withBase(category.path)}>{category.name}</a>
+      </nav>
+      <h1>{article.title}</h1>
+      {article.description && <p class="description">{article.description}</p>}
+      {
+        sections.length > 2 && (
+          <nav class="contents" aria-labelledby="contents">
+            <p id="contents">{labels.contents}</p>
+            <ol>
+              {sections.map(({ id, text }) => (
+                <li>
+                  <a href={`#${id}`}>{text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+      <div class="prose" set:html={html} />
+      {
+        article.updatedAt && (
+          <p class="updated">
+            <time datetime={article.updatedAt}>
+              {labels.updated(formatDate(article.updatedAt, site))}
+            </time>
+          </p>
+        )
+      }
+
+      {
+        (previous || next) && (
+          <nav class="more">
+            {previous && (
+              <a href={withBase(previous.path)} rel="prev">
+                <span>{labels.previous}</span>
+                {previous.title}
+              </a>
+            )}
+            {next && (
+              <a class="next" href={withBase(next.path)} rel="next">
+                <span>{labels.next}</span>
+                {next.title}
+              </a>
+            )}
+          </nav>
+        )
+      }
+      <Contact />
+    </article>
+  </div>
+</Base>
+
+<style>
+  .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 16rem) minmax(0, 44rem);
+    gap: 4rem;
+    padding-top: 2.5rem;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 2rem;
+    align-self: start;
+    font-size: 0.9375rem;
+  }
+
+  .sidebar p {
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px 8px 0 0;
+    background: var(--stock);
+    font-weight: 700;
+  }
+
+  .sidebar p a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .sidebar ul {
+    list-style: none;
+  }
+
+  .sidebar li a {
+    display: block;
+    padding: 0.55rem 0.9rem;
+    border-left: 4px solid var(--line);
+    color: var(--ink);
+    line-height: 1.55;
+    text-decoration: none;
+  }
+
+  .sidebar li a:hover {
+    text-decoration: underline;
+  }
+
+  .sidebar li a[aria-current] {
+    border-color: var(--ink);
+    font-weight: 700;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.4rem;
+    font-size: 0.9375rem;
+  }
+
+  .breadcrumb a + a::before {
+    content: "/";
+    display: inline-block;
+    width: 0;
+    translate: -0.95rem;
+    color: var(--ink-soft);
+  }
+
+  h1 {
+    margin-block: 0.6rem 0.75rem;
+    font-size: clamp(1.75rem, 4.4vw, 2.5rem);
+  }
+
+  .description {
+    color: var(--ink-soft);
+    font-size: 1.125rem;
+  }
+
+  .contents {
+    margin-top: 1.75rem;
+    padding: 1.1rem 1.4rem;
+    border-radius: 8px;
+    background: var(--wash);
+  }
+
+  .contents p {
+    font-weight: 700;
+  }
+
+  .contents ol {
+    padding-left: 1.4em;
+  }
+
+  .prose {
+    margin-top: 2.25rem;
+  }
+
+  .updated {
+    margin-block: 3rem 1.5rem;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-bottom: 3rem;
+    padding-block: 1.25rem;
+    border-block: 1px solid var(--line);
+    line-height: 1.55;
+  }
+
+  .more span {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .more a {
+    text-decoration: none;
+  }
+
+  .more a:hover {
+    text-decoration: underline;
+  }
+
+  .next {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  @media (max-width: 63.99rem) {
+    .wrap {
+      grid-template-columns: minmax(0, 44rem);
+      padding-top: 1.25rem;
+    }
+
+    .sidebar {
+      display: none;
+    }
+  }
+</style>

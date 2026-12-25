@@ -1,0 +1,75 @@
+---
+// The title, image, and body of a Notion page.
+import "../styles/prose.css";
+import { renderMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+import Picture from "./Picture.astro";
+
+type Props = {
+  title: string;
+  description?: string | null;
+  image?: string | null;
+  content: string;
+};
+
+const { title, description, image, content } = Astro.props;
+const { html } = renderMarkdown(content, { resolveUrl: withBase });
+---
+
+<article class="wrap">
+  <header>
+    <slot />
+    <h1>{title}</h1>
+    {description && <p>{description}</p>}
+  </header>
+  {
+    image && (
+      <div class="image">
+        <Picture src={image} sizes="(min-width: 80rem) 74rem, 92vw" priority />
+      </div>
+    )
+  }
+  <div class="prose" set:html={html} />
+</article>
+
+<style>
+  header {
+    max-width: 54rem;
+    padding-block: clamp(2.5rem, 6vw, 4.5rem) 2.5rem;
+  }
+
+  h1 {
+    font-size: clamp(1.875rem, 4.6vw, 3rem);
+  }
+
+  header p:last-child {
+    margin-top: 1rem;
+    color: var(--ink-soft);
+    font-size: 1.125rem;
+  }
+
+  .image {
+    margin-bottom: 3.5rem;
+  }
+
+  .image :global(img) {
+    width: 100%;
+    aspect-ratio: 21 / 9;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .prose {
+    max-width: 46rem;
+  }
+
+  @media (max-width: 47.99rem) {
+    .image {
+      margin-bottom: 2rem;
+    }
+
+    .image :global(img) {
+      aspect-ratio: 3 / 2;
+    }
+  }
+</style>

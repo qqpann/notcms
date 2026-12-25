@@ -1,0 +1,58 @@
+---
+import { site } from "../site";
+
+const { contact, labels } = site;
+---
+
+<section>
+  <h2>{labels.stillStuck}</h2>
+  <p>{contact.note}</p>
+  <a href={contact.href}>{contact.label}</a>
+</section>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 2rem;
+    align-items: center;
+    padding: 1.6rem 1.8rem;
+    border-radius: 8px;
+    background: var(--wash);
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+
+  p {
+    grid-column: 1;
+    color: var(--ink-soft);
+  }
+
+  a {
+    grid-area: 1 / 2 / 3;
+    padding: 0.7rem 1.4rem;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  a:hover {
+    background: var(--link);
+  }
+
+  @media (max-width: 47.99rem) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    a {
+      grid-area: auto;
+      justify-self: start;
+      margin-top: 0.75rem;
+    }
+  }
+</style>

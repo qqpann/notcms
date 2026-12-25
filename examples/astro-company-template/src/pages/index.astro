@@ -1,0 +1,117 @@
+---
+import "../styles/prose.css";
+import NewsList from "../components/NewsList.astro";
+import Picture from "../components/Picture.astro";
+import ServiceGrid from "../components/ServiceGrid.astro";
+import Base from "../layouts/Base.astro";
+import { getContent } from "../lib/content";
+import { renderMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const { home, services, news } = await getContent();
+const { labels } = site;
+const body = home?.content
+  ? renderMarkdown(home.content, { resolveUrl: withBase }).html
+  : null;
+---
+
+<Base description={home?.description} image={home?.image}>
+  <div class="hero" class:list={{ "with-image": home?.image }}>
+    <div class="text">
+      <h1>{home?.title ?? site.name}</h1>
+      <p>{home?.description ?? site.description}</p>
+      {services.length > 0 && <a class="button" href="#services">{labels.services}</a>}
+    </div>
+    {
+      home?.image && (
+        <div class="image">
+          <Picture src={home.image} sizes="(min-width: 60rem) 55vw, 100vw" priority />
+        </div>
+      )
+    }
+  </div>
+
+  {
+    services.length > 0 && (
+      <section class="section wrap" id="services">
+        <h2>{labels.services}</h2>
+        <ServiceGrid services={services} />
+      </section>
+    )
+  }
+
+  {body && <section class="section wrap intro"><div class="prose" set:html={body} /></section>}
+
+  <section class="section wrap">
+    <h2>{labels.news}</h2>
+    {news.length > 0 ? <NewsList items={news.slice(0, 4)} /> : <p>{labels.noNews}</p>}
+    {news.length > 4 && <p class="all"><a href={withBase("/news/")}>{labels.allNews}</a></p>}
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    align-items: center;
+  }
+
+  .with-image {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  }
+
+  .text {
+    padding: 4rem clamp(1.5rem, 4vw, 4rem) 4rem
+      max(var(--gutter), calc((100vw - var(--page)) / 2));
+  }
+
+  h1 {
+    font-size: clamp(2.125rem, 4.6vw, 4rem);
+  }
+
+  .text p {
+    max-width: 30rem;
+    margin-block: 1.4rem 2rem;
+    font-size: 1.125rem;
+  }
+
+  .image :global(img) {
+    width: 100%;
+    height: clamp(24rem, 46vw, 44rem);
+    border-radius: 6px 0 0 6px;
+    object-fit: cover;
+  }
+
+  #services {
+    scroll-margin-top: 2rem;
+  }
+
+  .intro .prose {
+    max-width: 46rem;
+  }
+
+  .all {
+    margin-top: 1.5rem;
+    font-weight: 700;
+  }
+
+  @media (max-width: 59.99rem) {
+    .with-image {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .with-image .text {
+      padding: 2rem var(--gutter) 2.5rem;
+    }
+
+    .image {
+      order: -1;
+    }
+
+    .image :global(img) {
+      height: auto;
+      aspect-ratio: 8 / 7;
+      border-radius: 0;
+    }
+  }
+</style>

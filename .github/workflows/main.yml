@@ -37,3 +37,7 @@ jobs:
         working-directory: examples/nextjs-simple-blog-template
       - run: pnpm run build:ci
         working-directory: examples/nextjs-simple-blog-template
+      - run: pnpm --filter "./examples/astro-*-template" run test
+      # Builds the templates with their sample pages in both languages and
+      # checks the links.
+      - run: node scripts/build-demos.mjs

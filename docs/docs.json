@@ -80,6 +80,7 @@
               "en/examples/nextjs",
               "en/examples/blog-releases",
               "en/examples/content-recipes",
+              "en/examples/astro-templates",
               "en/examples/astro"
             ]
           }
@@ -116,6 +117,7 @@
               "ja/examples/nextjs",
               "ja/examples/blog-releases",
               "ja/examples/content-recipes",
+              "ja/examples/astro-templates",
               "ja/examples/astro"
             ]
           }

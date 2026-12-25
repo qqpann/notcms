@@ -1,0 +1,18 @@
+import { existsSync } from "node:fs";
+import { defineConfig } from "astro/config";
+import { freshContent } from "./src/lib/fresh-content.mjs";
+
+// The NotCMS CLI saves credentials in .env.local. Load them before the
+// generated client is imported. Values set by the deployment take precedence.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+// Your public URL. The sitemap needs it.
+// Include the path if the site does not live at the root of its domain.
+const siteUrl = new URL(process.env.SITE_URL ?? "https://example.com");
+
+export default defineConfig({
+  site: siteUrl.origin,
+  base: siteUrl.pathname,
+  trailingSlash: "always",
+  integrations: [freshContent()],
+});

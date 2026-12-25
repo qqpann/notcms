@@ -1,0 +1,33 @@
+---
+import Base from "../layouts/Base.astro";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const { labels } = site;
+---
+
+<Base title={labels.notFound}>
+  <div class="wrap">
+    <h1>{labels.notFound}</h1>
+    <p>{labels.notFoundText}</p>
+    <p><a href={withBase("/")}>{labels.backHome}</a></p>
+  </div>
+</Base>
+
+<style>
+  div {
+    min-height: 45vh;
+    padding-top: 4rem;
+  }
+
+  h1 {
+    margin-bottom: 1rem;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 900;
+  }
+
+  p + p {
+    margin-top: 1.5rem;
+    font-weight: 700;
+  }
+</style>

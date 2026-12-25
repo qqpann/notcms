@@ -151,6 +151,7 @@ Check out these examples to get started quickly:
 
 - 📚 [Next.js Simple Blog Template](https://github.com/qqpann/notcms/tree/main/examples/nextjs-simple-blog-template)
 - 🚀 [Build a blog with Astro](https://docs.notcms.com/en/examples/astro)
+- 🧱 Astro templates for a [blog](examples/astro-blog-template/README.md), a [company website](examples/astro-company-template/README.md) and a [help center](examples/astro-help-center-template/README.md), with sample pages that run without an account
 - 🧩 [Publication, language and stable URL recipes](examples/content-recipes/README.md) for blogs and release notes
 - 🎨 [More templates available on our website](https://www.notcms.com/templates)
 
@@ -187,6 +188,7 @@ This project is organized as a monorepo with multiple packages:
 - `packages/notcms`: [MIT License](packages/notcms/LICENSE)
 - `packages/notcms-kit` (deprecated): [MIT License](packages/notcms-kit/LICENSE)
 - `examples/nextjs-simple-blog-template`: [MIT License](examples/nextjs-simple-blog-template/LICENSE)
+- `examples/astro-*-template`: [MIT License](examples/astro-blog-template/LICENSE)
 
 See individual directories for specific license details.
 

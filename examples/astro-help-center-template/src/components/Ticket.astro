@@ -1,0 +1,112 @@
+---
+// A category as a ticket: its first articles on the left, the count on the stub.
+import type { Category } from "../lib/articles";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = { category: Category };
+const { category } = Astro.props;
+const { name, path, articles, color } = category;
+---
+
+<li style={`--stock: var(--stock-${color})`}>
+  <div class="main">
+    <h3><a href={withBase(path)}>{name}</a></h3>
+    <ul>
+      {
+        articles.slice(0, 3).map(({ title, path }) => (
+          <li>
+            <a href={withBase(path)}>{title}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <a class="stub" href={withBase(path)} tabindex="-1" aria-hidden="true">
+    <strong>{articles.length}</strong>
+    {site.labels.articles}
+  </a>
+</li>
+
+<style>
+  li {
+    list-style: none;
+  }
+
+  :global(ol) > li {
+    --notch: 0.7rem;
+    --stub: 6.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--stub);
+    border-radius: 8px;
+    background: var(--stock);
+    /* Two notches where the stub tears off. */
+    mask:
+      radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+
+  .main {
+    padding: 1.5rem 1.5rem 1.6rem;
+  }
+
+  h3 {
+    margin-bottom: 0.7rem;
+    font-size: 1.375rem;
+  }
+
+  a {
+    color: var(--ink);
+  }
+
+  h3 a {
+    text-decoration: none;
+  }
+
+  h3 a:hover {
+    text-decoration: underline;
+  }
+
+  .main li + li {
+    margin-top: 0.35rem;
+  }
+
+  .main li {
+    line-height: 1.55;
+  }
+
+  .main li a {
+    text-decoration-color: rgb(29 29 31 / 0.35);
+  }
+
+  .main li a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .stub {
+    display: grid;
+    place-content: center;
+    margin-block: 1.1rem;
+    border-left: 3px dashed var(--paper);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .stub strong {
+    display: block;
+    font-size: 2.5rem;
+    line-height: 1.1;
+  }
+
+  @media (max-width: 29.99rem) {
+    :global(ol) > li {
+      --stub: 4.75rem;
+    }
+
+    .main {
+      padding: 1.25rem;
+    }
+  }
+</style>

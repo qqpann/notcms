@@ -1,0 +1,173 @@
+---
+import Contact from "../components/Contact.astro";
+import Search from "../components/Search.astro";
+import Ticket from "../components/Ticket.astro";
+import Base from "../layouts/Base.astro";
+import { getCategories } from "../lib/articles";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const categories = await getCategories();
+const articles = categories.flatMap(({ articles }) => articles);
+const featured = articles.filter(({ featured }) => featured);
+const { labels } = site;
+---
+
+<Base search={false}>
+  <div class="hero">
+    <div class="wrap">
+      <h1>{site.title}</h1>
+      <p>{site.description}</p>
+      <Search large />
+    </div>
+    <div class="stub" aria-hidden="true">
+      <strong>{articles.length}</strong>
+      {labels.articles}
+    </div>
+  </div>
+
+  <div class="wrap">
+    {categories.length === 0 && <p class="empty">{labels.noArticles}</p>}
+    {
+      featured.length > 0 && (
+        <section>
+          <h2>{labels.featured}</h2>
+          <ul>
+            {featured.map(({ title, path }) => (
+              <li>
+                <a href={withBase(path)}>{title}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+    {
+      categories.length > 0 && (
+        <section>
+          <h2>{labels.categories}</h2>
+          <ol>
+            {categories.map((category) => (
+              <Ticket category={category} />
+            ))}
+          </ol>
+        </section>
+      )
+    }
+    <section><Contact /></section>
+  </div>
+</Base>
+
+<style>
+  /* One long ticket. The stub needs a wide screen. */
+  .hero {
+    position: relative;
+    padding-block: clamp(2.5rem, 7vw, 5rem);
+    background: var(--stock-1);
+  }
+
+  .stub {
+    --notch: 1.5rem;
+    display: none;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: max(20rem, calc((100vw - var(--page)) / 2 + 15rem));
+    padding-left: 4.5rem;
+    align-content: center;
+    background:
+      radial-gradient(circle at 0 0, var(--paper) var(--notch), #0000 calc(var(--notch) + 0.5px)),
+      radial-gradient(circle at 0 100%, var(--paper) var(--notch), #0000 calc(var(--notch) + 0.5px));
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .stub::before {
+    content: "";
+    position: absolute;
+    inset: 2.25rem auto 2.25rem -2px;
+    border-left: 4px dashed var(--paper);
+  }
+
+  .stub::after {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: var(--notch);
+    background:
+      radial-gradient(circle at 100% 0, var(--paper) var(--notch), #0000 calc(var(--notch) + 0.5px)),
+      radial-gradient(circle at 100% 100%, var(--paper) var(--notch), #0000 calc(var(--notch) + 0.5px));
+  }
+
+  .stub strong {
+    display: block;
+    font-size: 5rem;
+    line-height: 1;
+  }
+
+  @media (min-width: 64rem) {
+    .stub {
+      display: block;
+    }
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5.5vw, 3.25rem);
+  }
+
+  .hero p {
+    max-width: 38rem;
+    margin-block: 0.75rem 2rem;
+    font-size: 1.125rem;
+  }
+
+  section {
+    margin-top: 4rem;
+  }
+
+  section h2 {
+    margin-bottom: 1.25rem;
+    font-size: 1.375rem;
+  }
+
+  ul {
+    columns: 2;
+    column-gap: 3rem;
+    list-style: none;
+  }
+
+  ul li {
+    break-inside: avoid;
+    border-bottom: 1px solid var(--line);
+  }
+
+  ul a {
+    display: block;
+    padding-block: 0.7rem;
+    text-decoration: none;
+  }
+
+  ul a:hover {
+    text-decoration: underline;
+  }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+    gap: 1.25rem;
+    padding: 0;
+  }
+
+  .empty {
+    margin-top: 4rem;
+  }
+
+  @media (max-width: 47.99rem) {
+    ul {
+      columns: 1;
+    }
+
+    section {
+      margin-top: 3rem;
+    }
+  }
+</style>

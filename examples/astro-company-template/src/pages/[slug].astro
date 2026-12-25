@@ -1,0 +1,20 @@
+---
+import PageBody from "../components/PageBody.astro";
+import Base from "../layouts/Base.astro";
+import { getContent, type SitePage } from "../lib/content";
+
+export async function getStaticPaths() {
+  const { pages } = await getContent();
+  return pages.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+type Props = { page: SitePage };
+const { page } = Astro.props;
+---
+
+<Base title={page.title} description={page.description} image={page.image}>
+  <PageBody {...page} />
+</Base>

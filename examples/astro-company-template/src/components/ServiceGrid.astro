@@ -1,0 +1,85 @@
+---
+import type { Service } from "../lib/content";
+import { withBase } from "../lib/url";
+import Picture from "./Picture.astro";
+
+type Props = { services: Service[]; heading?: "h2" | "h3" };
+const { services, heading: Heading = "h3" } = Astro.props;
+---
+
+<ul>
+  {
+    services.map((service) => (
+      <li>
+        <a href={withBase(service.path)}>
+          <div class="image">
+            {service.image && <Picture src={service.image} sizes="(min-width: 48rem) 36rem, 92vw" />}
+          </div>
+          <Heading>{service.title}</Heading>
+          <p>{service.description}</p>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3rem 2rem;
+    list-style: none;
+  }
+
+  a {
+    display: block;
+    text-decoration: none;
+  }
+
+  .image {
+    overflow: hidden;
+    aspect-ratio: 3 / 2;
+    border-radius: 6px;
+    background: var(--pale);
+  }
+
+  .image :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease-out;
+  }
+
+  a:hover .image :global(img) {
+    transform: scale(1.03);
+  }
+
+  :is(h2, h3) {
+    margin-block: 1.1rem 0.4rem;
+    font-family: inherit;
+    font-size: clamp(1.1875rem, 2.2vw, 1.4375rem);
+    font-weight: 800;
+  }
+
+  a:hover :is(h2, h3) {
+    color: var(--accent);
+  }
+
+  p {
+    max-width: 34rem;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 47.99rem) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .image :global(img) {
+      transition: none;
+    }
+  }
+</style>

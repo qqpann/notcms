@@ -1,0 +1,292 @@
+---
+import "../../styles/prose.css";
+import Picture from "../../components/Picture.astro";
+import PostMeta from "../../components/PostMeta.astro";
+import Base from "../../layouts/Base.astro";
+import { renderMarkdown } from "../../lib/markdown";
+import { getPosts, type Post } from "../../lib/posts";
+import { absoluteUrl, withBase } from "../../lib/url";
+import { site } from "../../site";
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, index) => ({
+    params: { slug: post.slug },
+    props: { post, newer: posts[index - 1], older: posts[index + 1] },
+  }));
+}
+
+type Props = { post: Post; newer?: Post; older?: Post };
+const { post, newer, older } = Astro.props;
+const { labels } = site;
+
+const { html, headings } = renderMarkdown(post.content, {
+  resolveUrl: withBase,
+});
+const stops = headings.filter(({ depth }) => depth === 2);
+
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: post.title,
+  description: post.description,
+  datePublished: post.publishedAt ?? undefined,
+  author: post.author ? { "@type": "Person", name: post.author } : undefined,
+  image: post.cover ? absoluteUrl(post.cover, Astro.site) : undefined,
+}).replace(/</g, "\\u003c");
+---
+
+<Base title={post.title} description={post.description} image={post.cover} type="article">
+  <script is:inline slot="head" type="application/ld+json" set:html={jsonLd} />
+
+  <article class="wrap">
+    <header>
+      <PostMeta post={post} detailed />
+      <h1>{post.title}</h1>
+      <p>{post.description}</p>
+    </header>
+    {
+      post.cover && (
+        <div class="cover">
+          <Picture src={post.cover} sizes="(min-width: 76rem) 70rem, 94vw" priority />
+        </div>
+      )
+    }
+
+    <div class="body">
+      {
+        stops.length > 1 && (
+          <nav aria-labelledby="contents">
+            <p id="contents">{labels.contents}</p>
+            <ol>
+              {stops.map(({ id, text }) => (
+                <li>
+                  <a href={`#${id}`}>{text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+      <div class="text">
+        <div class="prose" set:html={html} />
+        {post.tags.length > 0 && <p class="tags">{post.tags.map((tag) => <span>#{tag}</span>)}</p>}
+      </div>
+    </div>
+
+    {
+      (newer || older) && (
+        <nav class="more">
+          {older && (
+            <a href={withBase(older.path)} rel="prev">
+              <span>{labels.older}</span>
+              {older.title}
+            </a>
+          )}
+          {newer && (
+            <a class="newer" href={withBase(newer.path)} rel="next">
+              <span>{labels.newer}</span>
+              {newer.title}
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </article>
+</Base>
+
+<script>
+  // Mark the section being read on the route.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("article ol a")];
+  const byId = new Map(links.map((link) => [decodeURIComponent(link.hash.slice(1)), link]));
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const entry = entries.find(({ isIntersecting }) => isIntersecting);
+      if (!entry) return;
+      for (const link of links) link.removeAttribute("aria-current");
+      byId.get(entry.target.id)?.setAttribute("aria-current", "true");
+    },
+    { rootMargin: "0px 0px -65% 0px" }
+  );
+  for (const id of byId.keys()) {
+    const heading = document.getElementById(id);
+    if (heading) observer.observe(heading);
+  }
+</script>
+
+<style>
+  header {
+    max-width: 52rem;
+    margin-block: 2.5rem 2.5rem;
+  }
+
+  h1 {
+    margin-block: 0.6rem 1rem;
+    font-size: clamp(2rem, 5.4vw, 3.5rem);
+    font-weight: 900;
+  }
+
+  header > p:last-child {
+    max-width: 40rem;
+    color: var(--ink-soft);
+    font-size: 1.1875rem;
+  }
+
+  .cover :global(img) {
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    border-radius: 14px;
+    object-fit: cover;
+  }
+
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 42rem);
+    gap: 4rem;
+    margin-top: 3.5rem;
+  }
+
+  .text {
+    grid-column: 2;
+  }
+
+  .body nav {
+    position: sticky;
+    top: 2rem;
+    align-self: start;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .body nav p {
+    margin-bottom: 1rem;
+    font-weight: 800;
+  }
+
+  .body ol {
+    list-style: none;
+  }
+
+  .body li {
+    position: relative;
+    padding: 0 0 1.1rem 2rem;
+  }
+
+  .body li::before {
+    content: "";
+    position: absolute;
+    top: 0.6rem;
+    bottom: -0.6rem;
+    left: 0.3rem;
+    width: 0.6rem;
+    border-inline: 0.13rem solid var(--ink);
+    background: var(--route);
+  }
+
+  .body li:last-child::before {
+    display: none;
+  }
+
+  .body li::after {
+    content: "";
+    position: absolute;
+    top: 0.15rem;
+    left: 0;
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 0.22rem solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+  }
+
+  .body li:has([aria-current])::after {
+    background: var(--ink);
+    box-shadow: inset 0 0 0 0.12rem var(--route);
+  }
+
+  .body li a {
+    text-decoration: none;
+  }
+
+  .body li a:hover {
+    text-decoration: underline;
+  }
+
+  .body li a[aria-current] {
+    font-weight: 700;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 3rem;
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+  }
+
+  .more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-top: 5rem;
+  }
+
+  .more a {
+    padding: 1.3rem 1.5rem;
+    border-radius: 14px;
+    background: var(--wash);
+    font-weight: 800;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+
+  .more a:hover {
+    background: var(--route);
+  }
+
+  .more span {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .newer {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  @media (max-width: 63.99rem) {
+    .body {
+      grid-template-columns: minmax(0, 42rem);
+      gap: 2.5rem;
+    }
+
+    .text {
+      grid-column: 1;
+    }
+
+    .body nav {
+      position: static;
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    header {
+      margin-block: 1.25rem 1.75rem;
+    }
+
+    .cover :global(img) {
+      aspect-ratio: 3 / 2;
+    }
+
+    .more {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .newer {
+      grid-column: 1;
+    }
+  }
+</style>

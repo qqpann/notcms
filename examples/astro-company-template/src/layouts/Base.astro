@@ -1,0 +1,203 @@
+---
+import "../styles/global.css";
+import ContactBand from "../components/ContactBand.astro";
+import Waves from "../components/Waves.astro";
+import { getContent } from "../lib/content";
+import { absoluteUrl, withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = {
+  title?: string;
+  description?: string | null;
+  image?: string | null;
+};
+
+const { title, description, image } = Astro.props;
+const { labels } = site;
+const { pages, services, news } = await getContent();
+
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+const pageTitle = title ? `${title} | ${site.name}` : site.name;
+const socialImage = image ? absoluteUrl(image, Astro.site) : null;
+
+const menu = [
+  ...(services.length > 0
+    ? [{ title: labels.services, path: "/services/" }]
+    : []),
+  ...(news.length > 0 ? [{ title: labels.news, path: "/news/" }] : []),
+  ...pages.filter(({ inMenu }) => inMenu),
+].map(({ title, path }) => ({ title, href: withBase(path) }));
+const others = pages.filter(({ inMenu }) => !inMenu);
+const current = decodeURI(Astro.url.pathname);
+const isCurrent = (href: string) => current.startsWith(decodeURI(href));
+---
+
+<!doctype html>
+<html lang={site.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description || site.description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description || site.description} />
+    <meta property="og:url" content={canonical} />
+    {socialImage && <meta property="og:image" content={socialImage} />}
+    <meta name="twitter:card" content={socialImage ? "summary_large_image" : "summary"} />
+    {
+      site.fonts && (
+        <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link rel="stylesheet" href={site.fonts} />
+        </>
+      )
+    }
+  </head>
+  <body>
+    <a class="skip-link" href="#content">{labels.skipToContent}</a>
+    <header class="wrap">
+      <a class="name" href={withBase("/")}>
+        <span aria-hidden="true">{site.mark}</span>
+        {site.name}
+      </a>
+      <nav aria-label={labels.menu}>
+        {
+          menu.map(({ title, href }) => (
+            <a href={href} aria-current={isCurrent(href) ? "page" : undefined}>{title}</a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <main id="content">
+      <slot />
+    </main>
+
+    <ContactBand />
+    <footer>
+      <Waves />
+      <div class="deep">
+        <div class="wrap">
+          <address>
+            <strong>{site.name}</strong>
+            {site.address}
+          </address>
+          <nav aria-label={site.name}>
+            {[...menu, ...others.map(({ title, path }) => ({ title, href: withBase(path) }))].map(
+              ({ title, href }) => <a href={href}>{title}</a>
+            )}
+            <a href="https://www.notcms.com">Notion + NotCMS</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    padding-block: 1.1rem;
+  }
+
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--display);
+    font-size: 1.25rem;
+    text-decoration: none;
+  }
+
+  .name span {
+    color: var(--accent);
+    font-size: 1.9rem;
+    line-height: 1.2;
+  }
+
+  header nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.6rem;
+  }
+
+  header nav a {
+    padding-block: 0.4rem;
+    border-bottom: 3px solid transparent;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  header nav a:hover {
+    border-color: var(--line);
+  }
+
+  header nav a[aria-current] {
+    border-color: var(--accent);
+  }
+
+  /* The band above the waves is pale, so the footer continues its color. */
+  footer {
+    --paper: var(--pale);
+    background: var(--pale);
+  }
+
+  .deep {
+    padding-block: 2.5rem;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.9375rem;
+  }
+
+  .deep .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1.75rem 4rem;
+  }
+
+  address {
+    font-style: normal;
+  }
+
+  address strong {
+    display: block;
+    font-family: var(--display);
+    font-size: 1.125rem;
+    font-weight: 400;
+  }
+
+  footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+  }
+
+  footer nav a {
+    text-decoration-color: #ffffff66;
+  }
+
+  footer nav a:hover {
+    text-decoration-color: #fff;
+  }
+
+  footer :focus-visible {
+    outline-color: #fff;
+  }
+
+  @media (max-width: 47.99rem) {
+    header nav {
+      gap: 0 1.2rem;
+      font-size: 0.9375rem;
+    }
+  }
+</style>

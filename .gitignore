@@ -118,6 +118,7 @@ dist
 
 # Compiled code
 dist/
+dist-demos/
 
 # examples
 examples/*
@@ -126,3 +127,4 @@ examples/*
 
 !examples/schema-ci
 !examples/astro
+!examples/astro-*-template
