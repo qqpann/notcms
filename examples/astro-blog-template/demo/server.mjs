@@ -40,7 +40,8 @@ export async function startDemoApi({ schema, contentDir }) {
       }
       return send(200, { data: query(pages, url.searchParams) });
     } catch (error) {
-      return send(400, { error: String(error?.message ?? error) });
+      console.error(error);
+      return send(400, { error: "The demo API failed. See the error above." });
     }
   });
 
