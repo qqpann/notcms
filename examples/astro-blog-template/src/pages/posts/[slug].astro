@@ -3,7 +3,7 @@ import "../../styles/prose.css";
 import Picture from "../../components/Picture.astro";
 import PostMeta from "../../components/PostMeta.astro";
 import Base from "../../layouts/Base.astro";
-import { renderMarkdown } from "../../lib/markdown";
+import { renderPage } from "../../lib/images";
 import { getPosts, type Post } from "../../lib/posts";
 import { absoluteUrl, withBase } from "../../lib/url";
 import { site } from "../../site";
@@ -20,9 +20,10 @@ type Props = { post: Post; newer?: Post; older?: Post };
 const { post, newer, older } = Astro.props;
 const { labels } = site;
 
-const { html, headings } = renderMarkdown(post.content, {
-  resolveUrl: withBase,
-});
+const { html, headings } = await renderPage(
+  post.content,
+  "(min-width: 48rem) 42rem, 92vw"
+);
 const stops = headings.filter(({ depth }) => depth === 2);
 
 const jsonLd = JSON.stringify({

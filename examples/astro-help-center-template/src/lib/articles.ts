@@ -1,5 +1,6 @@
 import { nc } from "../notcms/schema";
 import { markdownToText } from "./markdown";
+import { toSlug } from "./url";
 
 export type Article = {
   slug: string;
@@ -56,7 +57,7 @@ async function loadCategories(): Promise<Category[]> {
     if (!properties.category) {
       throw new Error(`Choose a category for the article "${title}".`);
     }
-    const slug = properties.slug?.trim() || id;
+    const slug = toSlug(properties.slug, id);
     if (slugs.has(slug)) {
       throw new Error(
         `Two articles use the slug "${slug}". Rename "${title}".`

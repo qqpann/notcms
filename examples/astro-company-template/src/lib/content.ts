@@ -1,6 +1,7 @@
 import { nc } from "../notcms/schema";
 import { site } from "../site";
 import { hasArrived } from "./date";
+import { toSlug } from "./url";
 
 type Entry = {
   slug: string;
@@ -109,7 +110,7 @@ function toEntry(
   },
   directory: string
 ): Entry {
-  const slug = page.properties.slug?.trim() || page.id;
+  const slug = toSlug(page.properties.slug, page.id);
   return {
     slug,
     path: `${directory}/${encodeURIComponent(slug)}/`,

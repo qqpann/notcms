@@ -4,7 +4,7 @@ import Contact from "../../components/Contact.astro";
 import Base from "../../layouts/Base.astro";
 import { type Article, type Category, getCategories } from "../../lib/articles";
 import { formatDate } from "../../lib/date";
-import { renderMarkdown } from "../../lib/markdown";
+import { renderPage } from "../../lib/images";
 import { withBase } from "../../lib/url";
 import { site } from "../../site";
 
@@ -32,9 +32,10 @@ type Props = {
 const { article, category, previous, next } = Astro.props;
 const { labels } = site;
 
-const { html, headings } = renderMarkdown(article.content, {
-  resolveUrl: withBase,
-});
+const { html, headings } = await renderPage(
+  article.content,
+  "(min-width: 48rem) 44rem, 92vw"
+);
 const sections = headings.filter(({ depth }) => depth === 2);
 ---
 

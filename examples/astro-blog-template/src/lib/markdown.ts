@@ -10,9 +10,19 @@ import { Marked, type RendererObject, type Token, type Tokens } from "marked";
 
 export type Heading = { id: string; text: string; depth: number };
 
+export type ImageAttributes = {
+  src: string;
+  srcset?: string;
+  sizes?: string;
+  width?: number;
+  height?: number;
+};
+
 export type RenderOptions = {
   /** Rewrites links and image URLs, for example to add a base path. */
   resolveUrl?: (url: string) => string;
+  /** Attributes for the images in the content, by their URL. */
+  images?: ReadonlyMap<string, ImageAttributes>;
 };
 
 const SAFE_URL_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
@@ -84,7 +94,7 @@ const toggle = {
 
 export function renderMarkdown(
   content: string,
-  { resolveUrl = (url) => url }: RenderOptions = {}
+  { resolveUrl = (url) => url, images }: RenderOptions = {}
 ): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
   const usedIds = new Set<string>();
@@ -121,8 +131,12 @@ export function renderMarkdown(
       // NotCMS falls back to the file name when an image has no caption.
       const alt = isFileName(text) ? "" : text;
       if (url === null) return escapeHtml(alt);
-      const titleAttribute = title ? ` title="${escapeHtml(title)}"` : "";
-      return `<img src="${url}" alt="${escapeHtml(alt)}"${titleAttribute} loading="lazy" decoding="async">`;
+      const { src, ...attributes } = images?.get(href) ?? { src: undefined };
+      const extra = Object.entries({ ...attributes, title })
+        .filter(([, value]) => value)
+        .map(([name, value]) => ` ${name}="${escapeHtml(String(value))}"`)
+        .join("");
+      return `<img src="${src ? escapeHtml(src) : url}" alt="${escapeHtml(alt)}"${extra} loading="lazy" decoding="async">`;
     },
     paragraph({ tokens }) {
       const [only] = tokens;
@@ -187,10 +201,20 @@ export function renderMarkdown(
 
 /** The text of a page without Markdown, for search and reading time. */
 export function markdownToText(content: string): string {
-  const markdown = new Marked({ gfm: true, breaks: true });
-  markdown.use({ extensions: [toggle] });
-  return plainText(markdown.lexer(content)).replace(/\s+/g, " ").trim();
+  return plainText(parser.lexer(content)).replace(/\s+/g, " ").trim();
 }
+
+/** The URLs of the images in a page. */
+export function findImages(content: string): string[] {
+  const urls = new Set<string>();
+  parser.walkTokens(parser.lexer(content), (token) => {
+    if (token.type === "image") urls.add(token.href);
+  });
+  return [...urls];
+}
+
+const parser = new Marked({ gfm: true, breaks: true });
+parser.use({ extensions: [toggle] });
 
 function plainText(tokens: Token[]): string {
   return tokens

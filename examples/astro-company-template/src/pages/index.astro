@@ -5,14 +5,14 @@ import Picture from "../components/Picture.astro";
 import ServiceGrid from "../components/ServiceGrid.astro";
 import Base from "../layouts/Base.astro";
 import { getContent } from "../lib/content";
-import { renderMarkdown } from "../lib/markdown";
+import { renderPage } from "../lib/images";
 import { withBase } from "../lib/url";
 import { site } from "../site";
 
 const { home, services, news } = await getContent();
 const { labels } = site;
 const body = home?.content
-  ? renderMarkdown(home.content, { resolveUrl: withBase }).html
+  ? (await renderPage(home.content, "(min-width: 48rem) 46rem, 92vw")).html
   : null;
 ---
 

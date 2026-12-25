@@ -1,8 +1,7 @@
 ---
 // The title, image, and body of a Notion page.
 import "../styles/prose.css";
-import { renderMarkdown } from "../lib/markdown";
-import { withBase } from "../lib/url";
+import { renderPage } from "../lib/images";
 import Picture from "./Picture.astro";
 
 type Props = {
@@ -13,7 +12,7 @@ type Props = {
 };
 
 const { title, description, image, content } = Astro.props;
-const { html } = renderMarkdown(content, { resolveUrl: withBase });
+const { html } = await renderPage(content, "(min-width: 48rem) 46rem, 92vw");
 ---
 
 <article class="wrap">

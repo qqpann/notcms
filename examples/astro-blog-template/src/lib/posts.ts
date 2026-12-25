@@ -2,6 +2,7 @@ import { nc } from "../notcms/schema";
 import { site } from "../site";
 import { hasArrived } from "./date";
 import { markdownToText } from "./markdown";
+import { toSlug } from "./url";
 
 export type Post = {
   slug: string;
@@ -40,7 +41,7 @@ async function loadPosts(): Promise<Post[]> {
       published_at ? hasArrived(published_at, site.timeZone) : true
     )
     .map(({ id, title, properties, content }): Post => {
-      const slug = properties.slug?.trim() || id;
+      const slug = toSlug(properties.slug, id);
       const text = markdownToText(content);
       return {
         slug,

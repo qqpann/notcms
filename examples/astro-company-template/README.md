@@ -4,7 +4,8 @@ A website for a small business, written in Notion: a home page, services, news,
 and any other page you add.
 
 It is a static [Astro](https://astro.build) site. NotCMS is read while the site
-builds, so visitors get plain HTML. It needs Node.js 22.23.4 or later.
+builds, so visitors get plain HTML, and images uploaded to Notion are resized and
+copied into the site. It needs Node.js 22.23.4 or later.
 
 ## Try it without an account
 

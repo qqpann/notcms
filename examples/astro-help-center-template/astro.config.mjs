@@ -15,4 +15,8 @@ export default defineConfig({
   base: siteUrl.pathname,
   trailingSlash: "always",
   integrations: [freshContent()],
+  image: {
+    // Lets Astro resize files uploaded to Notion. See src/lib/images.ts.
+    domains: ["api.notcms.com"],
+  },
 });

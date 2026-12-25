@@ -1,6 +1,5 @@
 ---
-import { Image } from "astro:assets";
-import { withBase } from "../lib/url";
+import { toImage } from "../lib/images";
 
 type Props = {
   src: string;
@@ -11,17 +10,13 @@ type Props = {
 };
 
 const { src, sizes, priority = false } = Astro.props;
-const loading = priority ? "eager" : "lazy";
-const fetchpriority = priority ? "high" : undefined;
-// Files uploaded to Notion come from NotCMS. Astro copies them into the build
-// in the sizes the page needs. Links to other hosts are used as they are.
-const isUploaded = src.startsWith("https://api.notcms.com/");
+const image = { width: 1600, height: 900, ...(await toImage(src, sizes)) };
 ---
 
-{
-  isUploaded ? (
-    <Image src={src} alt="" inferSize widths={[480, 800, 1200, 1600]} sizes={sizes} loading={loading} fetchpriority={fetchpriority} />
-  ) : (
-    <img src={withBase(src)} alt="" width="1600" height="900" loading={loading} fetchpriority={fetchpriority} decoding="async" />
-  )
-}
+<img
+  {...image}
+  alt=""
+  loading={priority ? "eager" : "lazy"}
+  fetchpriority={priority ? "high" : undefined}
+  decoding="async"
+/>

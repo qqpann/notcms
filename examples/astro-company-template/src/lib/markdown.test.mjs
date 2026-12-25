@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { markdownToText, renderMarkdown } from "./markdown.ts";
+import { findImages, markdownToText, renderMarkdown } from "./markdown.ts";
 
 const html = (content, options) => renderMarkdown(content, options).html;
 
@@ -104,6 +104,27 @@ test("rewrites URLs", () => {
   const resolveUrl = (url) => (url.startsWith("/") ? `/base${url}` : url);
   assert.match(html("[a](/x/)", { resolveUrl }), /href="\/base\/x\/"/);
   assert.match(html("[a](https://a.com/)", { resolveUrl }), /"https:\/\/a.com/);
+});
+
+test("replaces images, also inside a toggle", () => {
+  const content =
+    "![Two cats](https://a.com/1.png)\n\n<details>\n<summary>Q</summary>\n![](https://a.com/2.png)\n</details>";
+  assert.deepEqual(findImages(content), [
+    "https://a.com/1.png",
+    "https://a.com/2.png",
+  ]);
+  const images = new Map([
+    [
+      "https://a.com/1.png",
+      { src: "/1.webp", srcset: '/s.webp 480w"', width: 800, height: 600 },
+    ],
+  ]);
+  const result = html(content, { images });
+  assert.match(
+    result,
+    /<img src="\/1.webp" alt="Two cats" srcset="\/s.webp 480w&quot;" width="800" height="600"/
+  );
+  assert.match(result, /<img src="https:\/\/a.com\/2.png" alt="" loading/);
 });
 
 test("extracts plain text", () => {
