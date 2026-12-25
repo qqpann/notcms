@@ -143,13 +143,28 @@ async function warnIfNotGitignored(envPath: string): Promise<void> {
   }
 }
 
+/**
+ * The command that opens `url` in the default browser.
+ *
+ * On Windows this avoids `cmd /c start`: cmd.exe parses the URL as part of a
+ * command line, so `&`, `|` or `%VAR%` in it would run or expand commands.
+ * `rundll32 url.dll,FileProtocolHandler` receives the URL as a plain argument.
+ */
+export function browserOpenCommand(
+  url: string,
+  platform: NodeJS.Platform = process.platform
+): [string, string[]] {
+  if (platform === "darwin") {
+    return ["open", [url]];
+  }
+  if (platform === "win32") {
+    return ["rundll32", ["url.dll,FileProtocolHandler", url]];
+  }
+  return ["xdg-open", [url]];
+}
+
 function openBrowser(url: string): void {
-  const [command, args]: [string, string[]] =
-    process.platform === "darwin"
-      ? ["open", [url]]
-      : process.platform === "win32"
-        ? ["cmd", ["/c", "start", "", url]]
-        : ["xdg-open", [url]];
+  const [command, args] = browserOpenCommand(url);
   const child = spawn(command, args, { stdio: "ignore", detached: true });
   child.on("error", () => {
     // The login URL is already printed; auto-open is best-effort.

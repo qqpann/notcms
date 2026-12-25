@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import {
+  browserOpenCommand,
   getCredentialsFromEnv,
   loginViaBrowser,
   saveCredentials,
@@ -223,4 +224,24 @@ describe("loginViaBrowser", () => {
     await expect(loginViaBrowser()).rejects.toThrow("unsafe browser login URL");
     expect(spawnMock).not.toHaveBeenCalled();
   });
+});
+
+describe("browserOpenCommand", () => {
+  const url = "https://dash.example.com/cli/login?user_code=AB&calc=%PATH%";
+
+  it("does not pass the URL through cmd.exe on Windows", () => {
+    const [command, args] = browserOpenCommand(url, "win32");
+    expect(command).toBe("rundll32");
+    expect(args).toEqual(["url.dll,FileProtocolHandler", url]);
+  });
+
+  it.each([
+    ["darwin", "open"],
+    ["linux", "xdg-open"],
+  ] as const)(
+    "uses %s's opener with the URL as one argument",
+    (platform, opener) => {
+      expect(browserOpenCommand(url, platform)).toEqual([opener, [url]]);
+    }
+  );
 });
