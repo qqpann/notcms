@@ -6,7 +6,7 @@ type Json = Record<string, any>;
 export type FakePage = { id: string; in_trash: boolean; properties: Json };
 
 /**
- * An in-memory Notion API for the endpoints the WordPress import uses. It
+ * An in-memory Notion API for the endpoints the imports use. It
  * rejects requests over the documented limits, as the real API does.
  */
 export async function startFakeNotion() {
@@ -91,7 +91,16 @@ export async function startFakeNotion() {
     return Object.fromEntries(
       Object.entries(properties).map(([name, value]) => [
         name,
-        { type: Object.keys(value)[0], ...value },
+        {
+          type: Object.keys(value)[0],
+          ...value,
+          ...(value.rich_text && {
+            rich_text: value.rich_text.map((item: Json) => ({
+              ...item,
+              plain_text: item.text.content,
+            })),
+          }),
+        },
       ])
     );
   }

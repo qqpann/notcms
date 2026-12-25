@@ -1,11 +1,25 @@
 import { config } from "@dotenvx/dotenvx";
 import chalk from "chalk";
 import { Command, Option } from "commander";
-import { importWordPress, init, login, pull } from "./commands.js";
+import {
+  importMarkdown,
+  importWordPress,
+  init,
+  login,
+  pull,
+} from "./commands.js";
 
 const DEFAULT_ENV_FILES = [".env", ".env.local", ".dev.vars"];
 
 const CLI_DOCS_URL = "https://docs.notcms.com/en/cli-commands/init";
+
+const NOTION_TOKEN_HELP = [
+  "",
+  "Credentials:",
+  "  NOTION_TOKEN is read from the environment or the env files. Create a",
+  "  personal access token at https://www.notion.so/developers/tokens.",
+  "  It is not needed with --dry-run.",
+].join("\n");
 
 /**
  * Build the `notcms` command line program without parsing any arguments.
@@ -82,9 +96,43 @@ export function createProgram(version: string): Command {
       "Check if the local schema is up to date without writing (for CI/CD)"
     )
     .action(pull);
-  program
+  const importCommand = program
     .command("import")
-    .description("Import content from another CMS into a Notion database")
+    .description("Import existing content into a new Notion database");
+  importCommand
+    .command("markdown")
+    .description(
+      "Import a directory of Markdown files, with front matter and images, into Notion"
+    )
+    .argument("<directory>", "Directory of Markdown files (.md)")
+    .option("--dry-run", "Check the files without writing to Notion")
+    .option(
+      "--parent <PAGE>",
+      "URL or ID of the Notion page to create the database in"
+    )
+    .option(
+      "--database <DATABASE>",
+      "URL or ID of the database of an earlier import to continue"
+    )
+    .option("--title <TITLE>", "Title of the new Notion database", "Blog")
+    .option(
+      "--assets <DIR>",
+      "Directory with the images of URLs such as /images/a.png",
+      "public"
+    )
+    .option(
+      "--site-url <URL>",
+      "URL of your site, to keep links between posts and to other pages"
+    )
+    .option(
+      "--path <PATTERN>",
+      "Path of a post on your site, used with --site-url",
+      "/blog/{slug}"
+    )
+    .option("--out <DIR>", "Directory for report.json", "markdown-import")
+    .addHelpText("after", NOTION_TOKEN_HELP)
+    .action(importMarkdown);
+  importCommand
     .command("wordpress")
     .description(
       "Import the posts of a WordPress export file (Tools > Export) into Notion"
@@ -121,16 +169,7 @@ export function createProgram(version: string): Command {
       "Directory for report.json and redirects.json",
       "wordpress-import"
     )
-    .addHelpText(
-      "after",
-      [
-        "",
-        "Credentials:",
-        "  NOTION_TOKEN is read from the environment or the env files. Create a",
-        "  personal access token at https://www.notion.so/developers/tokens.",
-        "  It is not needed with --dry-run.",
-      ].join("\n")
-    )
+    .addHelpText("after", NOTION_TOKEN_HELP)
     .action(importWordPress);
 
   return program;

@@ -1,0 +1,140 @@
+---
+title: Start from Markdown files
+description: Move a folder of Markdown files, with front matter and images, into a Notion database
+---
+
+`notcms import markdown` reads a folder of Markdown files and creates a Notion
+database with one page for each file. NotCMS then serves that database like any
+other.
+
+<Note>Available from `notcms` 1.2.0.</Note>
+
+You can also import Markdown files in Notion itself, but
+[Notion turns them into separate pages](https://www.notion.com/help/import-data-into-notion),
+not into rows of a database. Use this command to get a database with properties
+such as the date and tags.
+
+## 1. Check your files
+
+Start with a dry run. It needs no account and writes nothing to Notion:
+
+```bash
+npx notcms import markdown content/posts --dry-run
+```
+
+It prints the properties the database will have, and lists what needs your
+attention for each file in `markdown-import/report.json`.
+
+## 2. Import into Notion
+
+1. Create a [Notion personal access token](https://www.notion.so/developers/tokens)
+   and add it to `.env.local` as `NOTION_TOKEN`. The token can read and change
+   everything you can in Notion, so choose a short expiration and delete it
+   after the import.
+2. Create a Notion page to hold the database, and copy its URL.
+3. Run the import:
+
+```bash
+npx notcms import markdown content/posts \
+  --parent "https://www.notion.so/..." \
+  --site-url https://example.com
+```
+
+Your files are not changed. The import runs in one direction: later edits to the
+files do not reach Notion, so edit the posts in Notion from then on.
+
+If some files fail or you stop the import, run it again with `--database` and
+the URL of the new Notion database in place of `--parent`. Finished files are
+skipped, so your edits to them are kept.
+
+## 3. Connect NotCMS
+
+Add the database in the [dashboard](https://dash.notcms.com), sync it, and
+generate the schema:
+
+```bash
+npx notcms init
+```
+
+Then look up a post by its slug:
+
+```typescript
+import { nc } from "./notcms/schema";
+
+export async function getPost(slug: string) {
+  const [post, error] = await nc.query.blog.getFirst({
+    where: { slug: { equals: slug }, published: true },
+  });
+  if (error) throw error;
+  return post;
+}
+```
+
+NotCMS returns every page in the database, including drafts, so filter by
+`published` in your site.
+
+## How front matter is imported
+
+These properties always exist:
+
+| Property | Type | Value |
+| --- | --- | --- |
+| `title` | title | `title`, or the first `# Heading`, or the slug |
+| `slug` | rich_text | `slug`, or the file name. `2024-01-02-hello.md` and `hello/index.md` both become `hello` |
+| `published` | checkbox | Off for `draft: true`, `published: false`, `status: draft`, and files in `_drafts` |
+| `source_path` | rich_text | Path of the file, used to continue an import |
+
+Every other field of the YAML front matter becomes a property with the same
+name. Its type depends on the values in all files:
+
+| Values | Type |
+| --- | --- |
+| Images in fields such as `image`, `cover` or `thumbnail` | files |
+| Lists, and `tags`, `categories`, `keywords`, `topics` | multi_select |
+| `true` and `false` | checkbox |
+| Numbers | number |
+| Dates such as `2024-01-02` or `Jan 02 2024` | date |
+| `author`, `category`, `lang`, `layout`, `series`, `status`, `type` | select |
+| Anything else, or a mix | rich_text |
+
+A time without a time zone is read as UTC. Commas are removed from the names of
+options, because Notion does not allow them. If `published` holds a date, it is
+stored as `published_at`.
+
+## Images and links
+
+- Local images are uploaded to Notion. Relative paths start from the Markdown
+  file. Paths such as `/images/a.png` are looked up in `public`, or in the
+  folder you pass with `--assets`, for example `--assets static` for Hugo.
+- Images on the web are not copied. Their pages keep pointing to the same URL.
+- Images that are missing, over 20 MB, or in a format other than AVIF, GIF,
+  JPEG, PNG and WebP are left out and listed in the report. Notion's free plan
+  limits files to 5 MB.
+- Notion only accepts full URLs in links. Pass `--site-url` to keep links to
+  other files and pages of your site. Without it, they become plain text. If your
+  posts are not at `/blog/{slug}`, also set `--path`.
+
+Uploaded images count toward the image storage of your
+[NotCMS plan](https://www.notcms.com/pricing).
+
+## What is not imported
+
+- MDX files, because Notion cannot hold components.
+- TOML front matter. Convert it to YAML first.
+- Front matter with nested data, such as `seo: { robots: ... }`.
+- Syntax of a specific tool, such as footnotes, Hugo and Jekyll template tags,
+  or `:::` containers. It stays as text.
+- The difference between headings of level 3 and below.
+
+## Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `--dry-run` | Check the files without writing to Notion | |
+| `--parent <PAGE>` | Notion page to create the database in | |
+| `--database <DATABASE>` | Database of an earlier import to continue | |
+| `--title <TITLE>` | Title of the new database | `Blog` |
+| `--assets <DIR>` | Folder with the images of URLs such as `/images/a.png` | `public` |
+| `--site-url <URL>` | URL of your site, to keep links within it | |
+| `--path <PATTERN>` | Path of a post on your site, used with `--site-url` | `/blog/{slug}` |
+| `--out <DIR>` | Folder for `report.json` | `markdown-import` |

@@ -87,8 +87,10 @@
     "dedent": "^1.7.2",
     "domhandler": "^6.0.1",
     "htmlparser2": "^12.0.0",
+    "marked": "^18.4.0",
     "tsup": "^9.0.0",
     "typescript": "6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

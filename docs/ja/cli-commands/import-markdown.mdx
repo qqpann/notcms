@@ -1,0 +1,139 @@
+---
+title: Markdown ファイルから始める
+description: フォルダ内の Markdown ファイルを、フロントマターや画像ごと Notion データベースへ移します
+---
+
+`notcms import markdown` は、フォルダ内の Markdown ファイルを読み込み、1ファイルを
+1ページとする Notion データベースを作ります。作成後は、ほかのデータベースと同じように
+NotCMS から配信できます。
+
+<Note>`notcms` 1.2.0 から利用できます。</Note>
+
+Notion にも Markdown のインポート機能がありますが、
+[ファイルは個別のページになり](https://www.notion.com/help/import-data-into-notion)、
+データベースの行にはなりません。日付やタグなどのプロパティを持つデータベースにするには、
+このコマンドを使います。
+
+## 1. ファイルを確認する
+
+まずドライランを実行します。アカウントは不要で、Notion には何も書き込みません。
+
+```bash
+npx notcms import markdown content/posts --dry-run
+```
+
+データベースに作られるプロパティを表示し、確認が必要な箇所をファイルごとに
+`markdown-import/report.json` へ書き出します。
+
+## 2. Notion へ取り込む
+
+1. [Notion のパーソナルアクセストークン](https://www.notion.so/developers/tokens)を
+   作成し、`.env.local` に `NOTION_TOKEN` として追加します。このトークンでは、
+   自分が Notion でできる閲覧と変更がすべてできます。有効期限を短くし、取り込みが
+   終わったら削除してください。
+2. データベースを置く Notion ページを作り、URL をコピーします。
+3. インポートを実行します。
+
+```bash
+npx notcms import markdown content/posts \
+  --parent "https://www.notion.so/..." \
+  --site-url https://example.com
+```
+
+元のファイルは変更しません。取り込みは一方向で、あとからファイルを編集しても Notion には
+反映されません。取り込み後は Notion で記事を編集してください。
+
+一部のファイルが失敗したときや途中で止めたときは、`--parent` の代わりに `--database` と
+作成された Notion データベースの URL を指定して、もう一度実行します。取り込み済みの
+ファイルは飛ばすため、Notion で加えた編集は残ります。
+
+## 3. NotCMS に接続する
+
+[ダッシュボード](https://dash.notcms.com)でデータベースを追加して同期し、スキーマを
+生成します。
+
+```bash
+npx notcms init
+```
+
+スラッグから記事を取得します。
+
+```typescript
+import { nc } from "./notcms/schema";
+
+export async function getPost(slug: string) {
+  const [post, error] = await nc.query.blog.getFirst({
+    where: { slug: { equals: slug }, published: true },
+  });
+  if (error) throw error;
+  return post;
+}
+```
+
+NotCMS は下書きも含めてデータベースの全ページを返すため、サイト側で `published` による
+絞り込みを行ってください。
+
+## フロントマターの取り込み方
+
+次のプロパティは必ず作られます。
+
+| プロパティ | 型 | 値 |
+| --- | --- | --- |
+| `title` | title | `title`。なければ最初の `# 見出し`、それもなければスラッグ |
+| `slug` | rich_text | `slug`。なければファイル名。`2024-01-02-hello.md` と `hello/index.md` はどちらも `hello` になります |
+| `published` | checkbox | `draft: true`、`published: false`、`status: draft` と、`_drafts` 内のファイルはオフ |
+| `source_path` | rich_text | ファイルのパス。インポートの再開に使用 |
+
+YAML フロントマターのほかの項目は、同じ名前のプロパティになります。型は、全ファイルの
+値から決まります。
+
+| 値 | 型 |
+| --- | --- |
+| `image`、`cover`、`thumbnail` などの項目にある画像 | files |
+| リストと、`tags`、`categories`、`keywords`、`topics` | multi_select |
+| `true` と `false` | checkbox |
+| 数値 | number |
+| `2024-01-02` や `Jan 02 2024` などの日付 | date |
+| `author`、`category`、`lang`、`layout`、`series`、`status`、`type` | select |
+| それ以外、または種類が混ざっているもの | rich_text |
+
+タイムゾーンのない時刻は UTC として読み込みます。Notion の選択肢の名前にはカンマを
+使えないため、カンマは取り除きます。`published` が日付の場合は、`published_at` に
+保存します。
+
+## 画像とリンク
+
+- 手元の画像は Notion にアップロードします。相対パスは Markdown ファイルの場所から
+  探します。`/images/a.png` のようなパスは `public` から探します。別のフォルダにある
+  場合は `--assets` で指定します（例: Hugo は `--assets static`）。
+- Web 上の画像はコピーせず、同じ URL を参照したままにします。
+- ファイルがない画像、20 MB を超える画像、AVIF・GIF・JPEG・PNG・WebP 以外の画像は
+  取り込まず、レポートに記載します。Notion の無料プランでは、1ファイル 5 MB までです。
+- Notion のリンクには完全な URL が必要です。ほかのファイルやサイト内のページへのリンクを
+  残すには、`--site-url` を指定します。指定しない場合は、ただの文字になります。記事の
+  URL が `/blog/{slug}` でない場合は、`--path` も指定してください。
+
+アップロードした画像は、[NotCMS のプラン](https://www.notcms.com/ja/pricing)の画像容量に
+含まれます。
+
+## 取り込まれないもの
+
+- MDX ファイル。Notion にはコンポーネントを置けないためです。
+- TOML のフロントマター。先に YAML へ変換してください。
+- `seo: { robots: ... }` のような、入れ子のフロントマター。
+- 脚注、Hugo や Jekyll のテンプレートタグ、`:::` で囲む記法など、特定のツールの記法。
+  文字のまま残ります。
+- レベル3以下の見出しの区別。
+
+## オプション
+
+| オプション | 説明 | 既定値 |
+| --- | --- | --- |
+| `--dry-run` | Notion に書き込まず、ファイルを確認する | |
+| `--parent <PAGE>` | データベースを作る Notion ページ | |
+| `--database <DATABASE>` | 再開するインポートのデータベース | |
+| `--title <TITLE>` | 新しいデータベースのタイトル | `Blog` |
+| `--assets <DIR>` | `/images/a.png` のような URL の画像があるフォルダ | `public` |
+| `--site-url <URL>` | サイトの URL。サイト内へのリンクを残すために使用 | |
+| `--path <PATTERN>` | サイトでの記事のパス。`--site-url` と一緒に使用 | `/blog/{slug}` |
+| `--out <DIR>` | `report.json` を書き出すフォルダ | `markdown-import` |
