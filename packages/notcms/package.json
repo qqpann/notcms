@@ -1,7 +1,7 @@
 {
   "name": "notcms",
   "version": "1.1.1",
-  "description": "NotCMS makes it easy to create a CMS, from Notion.",
+  "description": "Use Notion as a headless CMS. Type-safe TypeScript SDK and CLI for fetching Notion database content in Next.js, Astro, Nuxt and other frameworks.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -48,22 +48,32 @@
     "url": "https://github.com/qqpann"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "keywords": [
     "notcms",
     "cms",
     "headless cms",
+    "headless-cms",
     "content management system",
     "notion",
+    "notion-api",
+    "notion-cms",
+    "notion-blog",
+    "blog",
     "markdown",
+    "nextjs",
+    "astro",
+    "nuxt",
+    "sdk",
+    "cli",
     "ts",
     "typescript"
   ],
   "bugs": {
     "url": "https://github.com/qqpann/notcms/issues"
   },
-  "homepage": "https://github.com/qqpann/notcms#readme",
+  "homepage": "https://www.notcms.com",
   "dependencies": {},
   "devDependencies": {
     "@dotenvx/dotenvx": "^2.38.2",

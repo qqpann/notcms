@@ -19,13 +19,31 @@
     Blog
   </a>
 
-NotCMS makes it easy to create a CMS, from Notion.
+Use Notion as a headless CMS. Write in Notion, and fetch typed content from Next.js, Astro, Nuxt, or any server-side JavaScript.
 
 [![npm package][npm-img]][npm-url]
 [![Downloads][downloads-img]][downloads-url]
 [![Issues][issues-img]][issues-url]
 
 </div>
+
+```ts
+import { nc } from "./notcms/schema";
+
+const [posts, error] = await nc.query.blog.list({
+  where: { published: true },
+});
+```
+
+## Why NotCMS
+
+- **Typed queries**: the CLI generates TypeScript types from your Notion properties, so database and property names autocomplete.
+- **Images that keep working**: Notion's file URLs expire after an hour. NotCMS copies images during sync and serves them from a CDN.
+- **Builds that do not wait on Notion**: your site reads a synced copy from the NotCMS API, not the rate-limited Notion API.
+- **Markdown content**: page bodies come back as Markdown, ready for the renderer you already use.
+- **No new editor**: writers keep using Notion.
+
+The free plan covers up to 10 databases. See [pricing](https://www.notcms.com/pricing).
 
 ## Getting Started
 
@@ -94,7 +112,24 @@ const [page] = await nc.query.blog.get(pages[0].id);
 
 // Include each page's Markdown content in the list response
 const [posts] = await nc.query.blog.list({ include: ["content"] });
+
+// Filter and sort, or find the first match (null when none)
+const [published] = await nc.query.blog.list({
+  where: { published: true },
+  sort: { title: "asc" },
+});
+const [post] = await nc.query.blog.getFirst({ where: { title: "Hello" } });
 ```
+
+Every query resolves to `[data, error, response]` instead of throwing.
+
+### Documentation
+
+- [Quickstart](https://docs.notcms.com/en/quickstart)
+- [List](https://docs.notcms.com/en/usage/list) and [Get](https://docs.notcms.com/en/usage/get)
+- [Schema and types](https://docs.notcms.com/en/usage/schema-and-types)
+- [Errors and rate limits](https://docs.notcms.com/en/usage/errors-and-rate-limits)
+- CLI: [init](https://docs.notcms.com/en/cli-commands/init), [login](https://docs.notcms.com/en/cli-commands/login), [pull](https://docs.notcms.com/en/cli-commands/pull)
 
 <!-- -->
 

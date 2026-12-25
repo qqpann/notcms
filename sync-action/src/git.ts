@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as core from "@actions/core";
@@ -15,6 +16,26 @@ const SYNC_COMMIT_MESSAGE = "chore(notcms): sync content";
 const SYNC_PR_TITLE = "chore(notcms): sync content";
 const LEGACY_SYNC_PR_TITLE = "chore: sync content from NotCMS";
 const SYNC_BRANCH_PREFIX = "notcms/sync-";
+
+/**
+ * Identify which sync configuration (workspace and output path template) a
+ * sync PR belongs to. It is part of the branch name, so a run only reuses —
+ * and only deletes stale files from — a PR opened by the same configuration.
+ * The workspace ID is hashed so it does not appear in branch names.
+ */
+export function syncScopeKey(
+  workspaceId: string,
+  filePathTemplate: string
+): string {
+  return createHash("sha256")
+    .update(`${workspaceId}\n${filePathTemplate}`)
+    .digest("hex")
+    .slice(0, 12);
+}
+
+function syncBranchPrefix(syncScope: string): string {
+  return `${SYNC_BRANCH_PREFIX}${syncScope}-`;
+}
 
 interface SyncPullRequest {
   number: number;
@@ -89,7 +110,16 @@ function isPullRequestSummary(value: unknown): value is PullRequestSummary {
   );
 }
 
-async function findOpenSyncPr(token: string): Promise<SyncPullRequest | null> {
+/**
+ * Find the open sync PR opened by the same sync scope. PRs from another scope,
+ * and PRs whose branch carries no scope (opened by older Action versions), are
+ * never reused: their owner cannot be told apart, and reusing one would delete
+ * the other configuration's files from it.
+ */
+export async function findOpenSyncPr(
+  token: string,
+  syncScope: string
+): Promise<SyncPullRequest | null> {
   const octokit = github.getOctokit(token);
   const { owner, repo } = github.context.repo;
   const repositoryFullName = `${owner}/${repo}`;
@@ -111,7 +141,7 @@ async function findOpenSyncPr(token: string): Promise<SyncPullRequest | null> {
       isPullRequestSummary(candidate) &&
       [SYNC_PR_TITLE, LEGACY_SYNC_PR_TITLE].includes(candidate.title) &&
       candidate.head.repo?.full_name === repositoryFullName &&
-      candidate.head.ref.startsWith(SYNC_BRANCH_PREFIX)
+      candidate.head.ref.startsWith(syncBranchPrefix(syncScope))
   );
 
   if (!pr) {
@@ -359,7 +389,8 @@ export async function handleOnChange(
   filesWritten: string[],
   filesGenerated: string[] = filesWritten,
   generatedNotCmsIds: string[] = [],
-  seenNotCmsIds: string[] | null = null
+  seenNotCmsIds: string[] | null = null,
+  syncScope = "default"
 ): Promise<OnChangeResult> {
   if (filesWritten.length === 0 && mode === "commit") {
     core.info("No changes detected, skipping git operations");
@@ -376,7 +407,7 @@ export async function handleOnChange(
   }
 
   // PR modes
-  const existingPr = await findOpenSyncPr(token);
+  const existingPr = await findOpenSyncPr(token, syncScope);
 
   if (existingPr) {
     core.info(
@@ -431,7 +462,7 @@ export async function handleOnChange(
   }
 
   const timestamp = Date.now();
-  const branch = `notcms/sync-${timestamp}`;
+  const branch = `${syncBranchPrefix(syncScope)}${timestamp}`;
   await commitChanges(filesWritten, SYNC_COMMIT_MESSAGE);
   await pushToBranch(branch);
 
