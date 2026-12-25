@@ -37,7 +37,8 @@ const REPOSITORY = "https://github.com/qqpann/notcms/tree/main/examples";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const output = path.resolve(process.argv[2] ?? path.join(root, "dist-demos"));
-const origin = new URL(process.env.DEMOS_URL ?? "https://demo.notcms.com").origin;
+const origin = new URL(process.env.DEMOS_URL ?? "https://demo.notcms.com")
+  .origin;
 const run = promisify(execFile);
 
 /** /company/ in English and /ja/company/ in Japanese. */
