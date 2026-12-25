@@ -52,3 +52,29 @@ jobs:
       - run: dart test
       # The package supports Flutter web, so it must compile without dart:io.
       - run: dart compile js example/main.dart -o "$RUNNER_TEMP/main.js"
+
+  # Installs the packed package on the minimum Node version in
+  # packages/notcms "engines" and checks ESM import, CJS require,
+  # `notcms --help` and `notcms pull` against a fixture API (#136).
+  minimum-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+        working-directory: packages/notcms
+      - run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+        working-directory: packages/notcms
+      - uses: actions/setup-node@v7
+        with:
+          # Keep in sync with "engines" in packages/notcms/package.json.
+          node-version: 22.13.0
+      - run: node scripts/verify-packed-package.mjs "$RUNNER_TEMP"/pack/notcms-*.tgz "$RUNNER_TEMP/min-node-project"
+      - run: node --test scripts/cli-bundle.test.mjs
+        env:
+          NOTCMS_CLI_PATH: ${{ runner.temp }}/min-node-project/node_modules/notcms/dist/cli.cjs
