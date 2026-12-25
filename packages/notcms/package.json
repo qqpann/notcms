@@ -48,7 +48,7 @@
     "url": "https://github.com/qqpann"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "keywords": [
     "notcms",
