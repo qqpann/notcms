@@ -1,0 +1,79 @@
+---
+import type { NewsItem } from "../lib/content";
+import { formatDate } from "../lib/date";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = { items: NewsItem[] };
+const { items } = Astro.props;
+---
+
+<ul>
+  {
+    items.map((item) => (
+      <li>
+        <a href={withBase(item.path)}>
+          {item.publishedAt && (
+            <time datetime={item.publishedAt}>{formatDate(item.publishedAt, site)}</time>
+          )}
+          {item.category && <span class="category">{item.category}</span>}
+          <span class="title">{item.title}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: 11rem 7rem minmax(0, 1fr);
+    gap: 0.25rem 1.5rem;
+    align-items: baseline;
+    padding-block: 1.1rem;
+    text-decoration: none;
+  }
+
+  a:hover .title {
+    color: var(--blue);
+    text-decoration: underline;
+  }
+
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  time,
+  .category {
+    color: var(--ink-soft);
+    font-size: 0.9375rem;
+  }
+
+  .category {
+    grid-column: 2;
+  }
+
+  .title {
+    grid-column: 3;
+    font-weight: 700;
+  }
+
+  @media (max-width: 47.99rem) {
+    a {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .title {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

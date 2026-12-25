@@ -1,0 +1,71 @@
+---
+title: Astroのテンプレート
+description: 完成したサイトをもとに、ブログ、企業サイト、ヘルプセンターを始める
+---
+
+Notionの内容をNotCMSから受け取って表示する、完成したサイトを3つ用意しています。
+どれも見本のページつきで動くので、アカウントを接続する前に中身を確かめられます。
+
+| テンプレート | できること |
+| --- | --- |
+| [ブログ](https://github.com/qqpann/notcms/tree/main/examples/astro-blog-template) | カテゴリ、タグ、カバー画像、RSS、日時を指定した公開 |
+| [企業サイト](https://github.com/qqpann/notcms/tree/main/examples/astro-company-template) | トップページ、サービス、お知らせ、Notionで足した好きなページ |
+| [ヘルプセンター](https://github.com/qqpann/notcms/tree/main/examples/astro-help-center-template) | テーマ別の一覧、検索、目次、問い合わせ先への案内 |
+
+どのテンプレートにも、日本語と英語の表示が入っています。
+静的なサイトなので、公開する場所は自由に選べます。
+
+## テンプレートを試す
+
+Node.js 22.23.4以降が必要です。NotCMSのアカウントはまだいりません。
+
+<CodeGroup>
+```bash ブログ
+npm create astro@latest -- --template qqpann/notcms/examples/astro-blog-template
+```
+
+```bash 企業サイト
+npm create astro@latest -- --template qqpann/notcms/examples/astro-company-template
+```
+
+```bash ヘルプセンター
+npm create astro@latest -- --template qqpann/notcms/examples/astro-help-center-template
+```
+</CodeGroup>
+
+作成したフォルダーで、見本のページつきのサイトを起動します。
+
+```bash
+DEMO_LANG=ja npm run demo
+```
+
+見本のページは `demo/content` にあるMarkdownファイルです。
+書き換えると、サイトでの見え方を確かめられます。`npm run demo` だけなら英語の見本が表示されます。
+
+## 自分のNotionページにつなぐ
+
+1. テンプレートのREADMEにあるデータベースをNotionに作ります。プロパティの名前と種類をそろえてください。
+2. [NotCMSのダッシュボード](https://dash.notcms.com)でNotionを接続し、データベースを登録します。
+3. 最初の同期が終わったら、プロジェクトで次のコマンドを実行します。
+
+```bash
+npx notcms login
+npx notcms pull
+npm run dev
+```
+
+`pull` は、自分のデータベースのIDを `src/notcms/schema.ts` に書き込みます。
+Notionでのプロパティ名が違うときは、`npm run typecheck` で直す場所が分かります。
+
+表示を日本語にするには、`src/site/index.ts` を `export const site = ja;` に変えます。
+サイト名や連絡先は `src/site/ja.ts` にあります。
+
+## 公開と更新
+
+ホスティング先に `NOTCMS_SECRET_KEY`、`NOTCMS_WORKSPACE_ID`、`SITE_URL` を設定し、
+ビルドコマンドを `npm run build`、公開するフォルダーを `dist` にします。
+
+このサイトは、ビルドするときにNotionの内容を読み込みます。
+編集した内容がNotCMSに同期されたあと、もう一度ビルドすると公開されます。
+デプロイフックを決まった時間に呼び出すと、この作業を自動にできます。
+ビルドせずに更新を反映する方法は、[Astroとの連携](/ja/examples/astro)をご覧ください。

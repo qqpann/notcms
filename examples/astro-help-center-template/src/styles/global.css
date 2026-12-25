@@ -1,0 +1,112 @@
+/* Change the look of the whole site here. */
+:root {
+  --ink: #1d1d1f;
+  --ink-soft: #5a5a60;
+  --paper: #ffffff;
+  --wash: #f3f3f5;
+  --line: #dcdce0;
+  --link: #0b4fb3;
+
+  /* Ticket stock. Categories take these colors in turn. */
+  --stock-1: #f7e08b;
+  --stock-2: #f6b8c4;
+  --stock-3: #a9dcc3;
+  --stock-4: #a8d3f0;
+  --stock-5: #d3c4ee;
+
+  --font:
+    "Atkinson Hyperlegible Next", "BIZ UDPGothic", "Hiragino Sans",
+    "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+  --page: 70rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+:lang(ja) body {
+  font-size: 1rem;
+  line-height: 1.9;
+  line-break: strict;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+:lang(ja) :is(h1, h2, h3) {
+  line-height: 1.5;
+  word-break: auto-phrase;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--page) + var(--gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.skip-link {
+  position: absolute;
+  left: -100vw;
+  z-index: 3;
+  padding: 0.5rem 1rem;
+  background: var(--ink);
+  color: #fff;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}

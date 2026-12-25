@@ -118,6 +118,8 @@ dist
 
 # Compiled code
 dist/
+dist-demos/
+.wrangler/
 
 # examples
 examples/*
@@ -126,3 +128,4 @@ examples/*
 
 !examples/schema-ci
 !examples/astro
+!examples/astro-*-template

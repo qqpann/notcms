@@ -1,0 +1,20 @@
+// The Worker behind https://demo.notcms.com. It serves the sample sites that
+// scripts/build-demos.mjs writes to dist-demos/ and runs no code.
+//
+// Cloudflare Workers Builds deploys it when main changes:
+//   build command:  node scripts/build-demos.mjs
+//   deploy command: npx wrangler deploy
+//
+// The domain is attached in the Worker's settings and not here, because
+// `wrangler deploy` in CI replaces a DNS record that is already there.
+{
+  "name": "notcms-demos",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist-demos",
+    // Each demo has its own 404.html.
+    "not_found_handling": "404-page"
+  }
+}

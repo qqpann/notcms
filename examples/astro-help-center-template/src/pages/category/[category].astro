@@ -1,0 +1,80 @@
+---
+import Contact from "../../components/Contact.astro";
+import Base from "../../layouts/Base.astro";
+import { type Category, getCategories } from "../../lib/articles";
+import { withBase } from "../../lib/url";
+import { site } from "../../site";
+
+export async function getStaticPaths() {
+  const categories = await getCategories();
+  return categories.map((category) => ({
+    params: { category: category.slug },
+    props: { category },
+  }));
+}
+
+type Props = { category: Category };
+const { category } = Astro.props;
+---
+
+<Base title={category.name}>
+  <div class="wrap" style={`--stock: var(--stock-${category.color})`}>
+    <p><a href={withBase("/")}>{site.labels.home}</a></p>
+    <h1>{category.name}</h1>
+    <ul>
+      {
+        category.articles.map(({ title, description, path }) => (
+          <li>
+            <a href={withBase(path)}>
+              <h2>{title}</h2>
+              {description && <p>{description}</p>}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <Contact />
+  </div>
+</Base>
+
+<style>
+  .wrap {
+    --page: 52rem;
+    padding-top: 2.5rem;
+  }
+
+  h1 {
+    margin-block: 0.4rem 1.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 0.6rem solid var(--stock);
+    font-size: clamp(1.875rem, 4.6vw, 2.75rem);
+  }
+
+  ul {
+    margin-bottom: 4rem;
+    list-style: none;
+  }
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  li a {
+    display: block;
+    padding-block: 1.15rem;
+    text-decoration: none;
+  }
+
+  li a:hover h2 {
+    text-decoration: underline;
+  }
+
+  h2 {
+    font-size: 1.1875rem;
+  }
+
+  li p {
+    margin-top: 0.2rem;
+    color: var(--ink-soft);
+  }
+</style>

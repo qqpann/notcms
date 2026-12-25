@@ -1,0 +1,132 @@
+---
+// Posts as stops along a route, the way they would look on a walking map.
+import type { Post } from "../lib/posts";
+import { withBase } from "../lib/url";
+import Picture from "./Picture.astro";
+import PostMeta from "./PostMeta.astro";
+
+type Props = { posts: Post[]; heading?: "h2" | "h3" };
+const { posts, heading: Heading = "h3" } = Astro.props;
+---
+
+<ol>
+  {
+    posts.map((post) => (
+      <li>
+        <div class="text">
+          <PostMeta post={post} />
+          <Heading>
+            <a href={withBase(post.path)}>{post.title}</a>
+          </Heading>
+          <p>{post.description}</p>
+        </div>
+        {post.cover && (
+          <a class="thumbnail" href={withBase(post.path)} tabindex="-1" aria-hidden="true">
+            <Picture src={post.cover} sizes="(min-width: 48rem) 17rem, 7rem" />
+          </a>
+        )}
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  ol {
+    list-style: none;
+  }
+
+  li {
+    --stop: 1.5rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem 2.5rem;
+    padding: 0 0 3rem 4rem;
+  }
+
+  /* The route: a yellow line with a dark casing. */
+  li::before {
+    content: "";
+    position: absolute;
+    top: 0.2rem;
+    bottom: -0.2rem;
+    left: calc(var(--stop) / 2 - 0.4rem);
+    width: 0.8rem;
+    border-inline: 0.18rem solid var(--ink);
+    background: var(--route);
+  }
+
+  li:first-child::before {
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  li:last-child::before {
+    bottom: 2rem;
+    border-radius: 0 0 1rem 1rem;
+    border-bottom: 0.18rem solid var(--ink);
+  }
+
+  li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--stop);
+    height: var(--stop);
+    border: 0.3rem solid var(--ink);
+    border-radius: 50%;
+    background: var(--paper);
+    transition: background 0.15s;
+  }
+
+  li:has(a:hover)::after {
+    background: var(--route);
+  }
+
+  .text {
+    max-width: 38rem;
+  }
+
+  .text :is(h2, h3) {
+    margin-block: 0.35rem 0.6rem;
+    font-size: clamp(1.25rem, 2.6vw, 1.625rem);
+    font-weight: 800;
+  }
+
+  .text :is(h2, h3) a {
+    text-decoration: none;
+  }
+
+  .text :is(h2, h3) a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.09em;
+    text-underline-offset: 0.15em;
+  }
+
+  .text > p:last-child {
+    color: var(--ink-soft);
+  }
+
+  .thumbnail :global(img) {
+    width: 17rem;
+    aspect-ratio: 16 / 10;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+
+  @media (max-width: 47.99rem) {
+    li {
+      gap: 1rem;
+      padding: 0 0 2.5rem 2.5rem;
+    }
+
+    .thumbnail :global(img) {
+      width: 5.5rem;
+      aspect-ratio: 1;
+    }
+
+    .text > p:last-child {
+      display: none;
+    }
+  }
+</style>

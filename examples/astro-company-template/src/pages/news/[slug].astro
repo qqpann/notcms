@@ -1,0 +1,41 @@
+---
+import PageBody from "../../components/PageBody.astro";
+import Base from "../../layouts/Base.astro";
+import { getContent, type NewsItem } from "../../lib/content";
+import { formatDate } from "../../lib/date";
+import { withBase } from "../../lib/url";
+import { site } from "../../site";
+
+export async function getStaticPaths() {
+  const { news } = await getContent();
+  return news.map((item) => ({ params: { slug: item.slug }, props: { item } }));
+}
+
+type Props = { item: NewsItem };
+const { item } = Astro.props;
+---
+
+<Base title={item.title}>
+  <PageBody title={item.title} content={item.content}>
+    <p>
+      <a href={withBase("/news/")}>{site.labels.news}</a>
+      {item.publishedAt && <time datetime={item.publishedAt}>{formatDate(item.publishedAt, site)}</time>}
+      {item.category && <span>{item.category}</span>}
+    </p>
+  </PageBody>
+</Base>
+
+<style>
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    margin-bottom: 0.5rem;
+    color: var(--ink-soft);
+  }
+
+  a {
+    color: var(--ink);
+    font-weight: 700;
+  }
+</style>

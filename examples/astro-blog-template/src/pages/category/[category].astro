@@ -1,0 +1,31 @@
+---
+import Route from "../../components/Route.astro";
+import Base from "../../layouts/Base.astro";
+import { type Category, categorySlug, getCategories } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const categories = await getCategories();
+  return categories.map((category) => ({
+    params: { category: categorySlug(category.name) },
+    props: { category },
+  }));
+}
+
+type Props = { category: Category };
+const { category } = Astro.props;
+---
+
+<Base title={category.name}>
+  <div class="wrap">
+    <h1>{category.name}</h1>
+    <Route posts={category.posts} heading="h2" />
+  </div>
+</Base>
+
+<style>
+  h1 {
+    margin-block: 2.5rem 3rem;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 900;
+  }
+</style>

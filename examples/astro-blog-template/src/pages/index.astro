@@ -1,0 +1,123 @@
+---
+import Picture from "../components/Picture.astro";
+import PostMeta from "../components/PostMeta.astro";
+import Route from "../components/Route.astro";
+import Base from "../layouts/Base.astro";
+import { getPosts } from "../lib/posts";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const [latest, ...earlier] = await getPosts();
+const { labels } = site;
+---
+
+<Base image={latest?.cover}>
+  <div class="wrap">
+    <h1>{site.description}</h1>
+
+    {
+      latest ? (
+        <article>
+          {latest.cover && (
+            <a class="cover" href={withBase(latest.path)} tabindex="-1" aria-hidden="true">
+              <Picture src={latest.cover} sizes="(min-width: 76rem) 70rem, 94vw" priority />
+            </a>
+          )}
+          <div class="latest">
+            <div>
+              <PostMeta post={latest} detailed />
+              <h2>
+                <a href={withBase(latest.path)}>{latest.title}</a>
+              </h2>
+            </div>
+            <p>{latest.description}</p>
+          </div>
+        </article>
+      ) : (
+        <p>{labels.noPosts}</p>
+      )
+    }
+
+    {
+      earlier.length > 0 && (
+        <section>
+          <h2 class="section">{labels.earlier}</h2>
+          <Route posts={earlier} />
+        </section>
+      )
+    }
+  </div>
+</Base>
+
+<style>
+  h1 {
+    max-width: 44rem;
+    margin-block: 2.5rem 2.5rem;
+    font-size: clamp(1.5rem, 3.6vw, 2.25rem);
+    font-weight: 800;
+  }
+
+  .cover :global(img) {
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    border-radius: 14px;
+    object-fit: cover;
+  }
+
+  .latest {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 1rem 3rem;
+    align-items: end;
+    margin-top: 1.75rem;
+  }
+
+  .latest h2 {
+    margin-top: 0.5rem;
+    font-size: clamp(1.75rem, 4.2vw, 2.75rem);
+    font-weight: 900;
+  }
+
+  .latest h2 a {
+    text-decoration: none;
+  }
+
+  .latest h2 a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.07em;
+    text-underline-offset: 0.12em;
+  }
+
+  .latest > p {
+    color: var(--ink-soft);
+  }
+
+  section {
+    margin-top: 5.5rem;
+  }
+
+  .section {
+    margin-bottom: 2rem;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  @media (max-width: 47.99rem) {
+    h1 {
+      margin-block: 1.25rem 1.75rem;
+    }
+
+    .cover :global(img) {
+      aspect-ratio: 3 / 2;
+    }
+
+    .latest {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    section {
+      margin-top: 4rem;
+    }
+  }
+</style>

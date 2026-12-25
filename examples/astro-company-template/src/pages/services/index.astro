@@ -1,0 +1,16 @@
+---
+import ServiceGrid from "../../components/ServiceGrid.astro";
+import Base from "../../layouts/Base.astro";
+import { getContent } from "../../lib/content";
+import { site } from "../../site";
+
+const { services } = await getContent();
+const { labels } = site;
+---
+
+<Base title={labels.services}>
+  <div class="section wrap">
+    <h1 class="section-title">{labels.services}</h1>
+    <ServiceGrid services={services} heading="h2" />
+  </div>
+</Base>

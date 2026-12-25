@@ -1,0 +1,31 @@
+---
+import PageBody from "../../components/PageBody.astro";
+import Base from "../../layouts/Base.astro";
+import { getContent, type Service } from "../../lib/content";
+import { withBase } from "../../lib/url";
+import { site } from "../../site";
+
+export async function getStaticPaths() {
+  const { services } = await getContent();
+  return services.map((service) => ({
+    params: { slug: service.slug },
+    props: { service },
+  }));
+}
+
+type Props = { service: Service };
+const { service } = Astro.props;
+---
+
+<Base title={service.title} description={service.description} image={service.image}>
+  <PageBody {...service}>
+    <p><a href={withBase("/services/")}>{site.labels.services}</a></p>
+  </PageBody>
+</Base>
+
+<style>
+  p {
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+  }
+</style>

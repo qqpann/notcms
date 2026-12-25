@@ -1,0 +1,182 @@
+---
+import "../styles/global.css";
+import { getCategories } from "../lib/posts";
+import { absoluteUrl, withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = {
+  title?: string;
+  description?: string;
+  image?: string | null;
+  type?: "website" | "article";
+};
+
+const {
+  title,
+  description = site.description,
+  image,
+  type = "website",
+} = Astro.props;
+const { labels } = site;
+const categories = await getCategories();
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+const pageTitle = title ? `${title} | ${site.name}` : site.name;
+const socialImage = image ? absoluteUrl(image, Astro.site) : null;
+const home = withBase("/");
+
+const isCurrent = (path: string) =>
+  decodeURI(Astro.url.pathname) === decodeURI(withBase(path));
+---
+
+<!doctype html>
+<html lang={site.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={withBase("/rss.xml")} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {socialImage && <meta property="og:image" content={socialImage} />}
+    <meta name="twitter:card" content={socialImage ? "summary_large_image" : "summary"} />
+    {
+      site.fonts && (
+        <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link rel="stylesheet" href={site.fonts} />
+        </>
+      )
+    }
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">{labels.skipToContent}</a>
+    <header class="wrap">
+      <a class="name" href={home}>
+        <svg viewBox="0 0 44 24" width="44" height="24" aria-hidden="true">
+          <path d="M8 16h13V8h15" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linejoin="round"></path>
+          <path d="M8 16h13V8h15" fill="none" stroke="var(--route)" stroke-width="4.5" stroke-linejoin="round"></path>
+          <circle cx="8" cy="16" r="5.5" fill="#fff" stroke="var(--ink)" stroke-width="3"></circle>
+          <circle cx="36" cy="8" r="7" fill="var(--ink)"></circle>
+          <circle cx="36" cy="8" r="2.5" fill="var(--route)"></circle>
+        </svg>
+        {site.name}
+      </a>
+      <nav>
+        <a href={home} aria-current={isCurrent("/") ? "page" : undefined}>{labels.allPosts}</a>
+        {
+          categories.map(({ name, path }) => (
+            <a href={withBase(path)} aria-current={isCurrent(path) ? "page" : undefined}>
+              {name}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <main id="content">
+      <slot />
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          <strong>{site.name}</strong>
+          <span>{site.description}</span>
+        </p>
+        <p class="links">
+          <a href={withBase("/rss.xml")}>{labels.feed}</a>
+          <a href="https://www.notcms.com">Notion + NotCMS</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    padding-block: 1.5rem;
+  }
+
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 1.1875rem;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.4rem;
+  }
+
+  nav a {
+    padding-block: 0.35rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 var(--route);
+    transition: box-shadow 0.15s;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    box-shadow: inset 0 -0.7em 0 var(--route);
+  }
+
+  footer {
+    margin-top: 7rem;
+    padding-block: 2.5rem;
+    background: var(--ink);
+    color: #fff;
+    font-size: 0.9375rem;
+  }
+
+  footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+  }
+
+  footer strong {
+    display: block;
+    font-size: 1.0625rem;
+  }
+
+  footer span {
+    color: #c3d0c8;
+  }
+
+  .links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  footer :focus-visible {
+    outline-color: #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    nav a {
+      transition: none;
+    }
+  }
+</style>

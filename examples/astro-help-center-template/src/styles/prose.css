@@ -1,0 +1,156 @@
+/* The body of a Notion page. */
+.prose > * + * {
+  margin-top: 1.4em;
+}
+
+.prose :is(h2, h3, h4, h5, h6) {
+  margin-top: 2.2em;
+  scroll-margin-top: 2rem;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.prose h3 {
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.prose :is(h4, h5, h6) {
+  font-size: 1rem;
+}
+
+.prose :is(h2, h3, h4, h5, h6) + * {
+  margin-top: 0.8em;
+}
+
+.prose :is(ul, ol) {
+  padding-left: 1.4em;
+}
+
+.prose li + li,
+.prose li > :is(ul, ol) {
+  margin-top: 0.35em;
+}
+
+.prose li::marker {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.prose li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+
+.prose blockquote {
+  margin-inline: 0;
+  padding-left: 1.3rem;
+  border-left: 5px solid var(--line);
+}
+
+.prose blockquote > * + *,
+.prose .callout div > * + *,
+.prose details > * + * {
+  margin-top: 0.8em;
+}
+
+.prose .callout {
+  display: flex;
+  gap: 0.9rem;
+  padding: 1.1rem 1.3rem;
+  border-radius: 8px;
+  background: var(--wash);
+}
+
+.prose .callout div {
+  min-width: 0;
+}
+
+.prose details {
+  padding: 0.8rem 1.2rem;
+  border: 1px solid var(--line);
+}
+
+.prose details + details {
+  margin-top: -1px;
+}
+
+.prose summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.prose img {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.prose figcaption {
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--wash);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+.prose pre {
+  overflow-x: auto;
+  padding: 1.1rem 1.3rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+
+.prose .table {
+  overflow-x: auto;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prose :is(th, td) {
+  min-width: 6.5rem;
+  padding: 0.85rem 1.25rem 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose td:first-child {
+  font-weight: 700;
+}
+
+.prose thead th {
+  border-bottom: 2px solid var(--ink);
+}
+
+.prose hr {
+  margin-block: 2.5em;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* A header row that was left empty in Notion. */
+.prose thead:not(:has(th:not(:empty))) {
+  display: none;
+}

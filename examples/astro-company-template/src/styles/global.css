@@ -1,0 +1,147 @@
+/* Change the look of the whole site here. */
+:root {
+  --ink: #0b2a4a;
+  --ink-soft: #47607a;
+  --paper: #ffffff;
+  --blue: #1b6fb8;
+  --pale: #ddeff8;
+  --line: #c9dbe7;
+  --accent: #d6222e;
+
+  --font:
+    "M PLUS 1", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui,
+    sans-serif;
+  --display: "Dela Gothic One", var(--font);
+  --page: 74rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+:lang(ja) body {
+  line-height: 1.95;
+  line-break: strict;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+:lang(ja) :is(h1, h2, h3) {
+  line-height: 1.45;
+  word-break: auto-phrase;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: calc(var(--page) + var(--gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  margin-top: clamp(4.5rem, 9vw, 7.5rem);
+}
+
+.section > h2,
+.section-title {
+  margin-bottom: 2rem;
+  font-size: clamp(1.625rem, 3.4vw, 2.375rem);
+}
+
+.button {
+  display: inline-block;
+  padding: 0.75rem 1.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.button.primary:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.skip-link {
+  position: absolute;
+  left: -100vw;
+  z-index: 2;
+  padding: 0.5rem 1rem;
+  background: var(--ink);
+  color: #fff;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}

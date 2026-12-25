@@ -1,0 +1,37 @@
+---
+import Search from "../components/Search.astro";
+import Base from "../layouts/Base.astro";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const { labels } = site;
+---
+
+<Base title={labels.notFound} search={false}>
+  <div class="wrap">
+    <h1>{labels.notFound}</h1>
+    <p>{labels.notFoundText}</p>
+    <Search large />
+    <p class="home"><a href={withBase("/")}>{labels.home}</a></p>
+  </div>
+</Base>
+
+<style>
+  .wrap {
+    min-height: 55vh;
+    padding-top: 3.5rem;
+  }
+
+  h1 {
+    margin-bottom: 0.75rem;
+    font-size: clamp(1.75rem, 4.4vw, 2.5rem);
+  }
+
+  p {
+    margin-bottom: 1.5rem;
+  }
+
+  .home {
+    margin-top: 2rem;
+  }
+</style>

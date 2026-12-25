@@ -1,0 +1,218 @@
+---
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+type Props = { large?: boolean };
+const { large = false } = Astro.props;
+const { labels } = site;
+---
+
+<!-- Hidden until the script below runs, because search needs JavaScript. -->
+<help-search
+  hidden
+  class:list={{ large }}
+  data-index={withBase("/search.json")}
+  data-one={labels.results(1)}
+  data-many={labels.results(0)}
+  data-none={labels.noResults}
+>
+  <form role="search">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"></circle>
+      <path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+    </svg>
+    <input type="search" aria-label={labels.search} placeholder={large ? labels.searchPlaceholder : labels.search} autocomplete="off" />
+  </form>
+  <div class="panel" hidden>
+    <p role="status"></p>
+    <ul></ul>
+  </div>
+</help-search>
+
+<script>
+  import { search, type SearchEntry } from "../lib/search";
+
+  class HelpSearch extends HTMLElement {
+    #entries: Promise<SearchEntry[]> | undefined;
+
+    connectedCallback() {
+      const input = this.querySelector("input")!;
+      const panel = this.querySelector<HTMLElement>(".panel")!;
+      const status = this.querySelector("[role=status]")!;
+      const list = this.querySelector("ul")!;
+      this.hidden = false;
+
+      const update = async () => {
+        const query = input.value;
+        if (!query.trim()) {
+          panel.hidden = true;
+          return;
+        }
+        const results = search(await this.#load(), query);
+        // A slower request must not replace the results of a newer query.
+        if (query !== input.value) return;
+        status.textContent =
+          results.length === 0
+            ? this.dataset.none!
+            : results.length === 1
+              ? this.dataset.one!
+              : this.dataset.many!.replace("0", String(results.length));
+        list.replaceChildren(...results.map(toItem));
+        panel.hidden = false;
+      };
+
+      input.addEventListener("focus", () => void this.#load(), { once: true });
+      input.addEventListener("input", () => void update());
+      this.querySelector("form")!.addEventListener("submit", (event) => {
+        event.preventDefault();
+        list.querySelector("a")?.click();
+      });
+      this.addEventListener("keydown", (event) => {
+        const stops = [input, ...list.querySelectorAll("a")];
+        const index = stops.indexOf(document.activeElement as HTMLInputElement);
+        if (event.key === "Escape") {
+          panel.hidden = true;
+          input.focus();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          stops[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+        }
+      });
+      document.addEventListener("click", (event) => {
+        if (!this.contains(event.target as Node)) panel.hidden = true;
+      });
+    }
+
+    #load() {
+      this.#entries ??= fetch(this.dataset.index!).then((response) => {
+        if (!response.ok) throw new Error(`Search index: ${response.status}`);
+        return response.json();
+      });
+      // Try again on the next key press if the request failed.
+      this.#entries.catch(() => (this.#entries = undefined));
+      return this.#entries;
+    }
+  }
+
+  function toItem({ title, url, category }: SearchEntry) {
+    const link = document.createElement("a");
+    const label = document.createElement("span");
+    link.href = url;
+    label.textContent = category;
+    link.append(title, label);
+    const item = document.createElement("li");
+    item.append(link);
+    return item;
+  }
+
+  customElements.define("help-search", HelpSearch);
+</script>
+
+<style>
+  help-search {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 19rem;
+  }
+
+  help-search[hidden] {
+    display: none;
+  }
+
+  form {
+    position: relative;
+  }
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 0.9rem;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    padding: 0.55rem 1rem 0.55rem 2.9rem;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: var(--paper);
+    color: inherit;
+    font: inherit;
+    line-height: 1.5;
+  }
+
+  input::placeholder {
+    color: var(--ink-soft);
+    opacity: 1;
+  }
+
+  .panel {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    width: 100%;
+    min-width: min(26rem, 88vw);
+    padding: 0.5rem;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 12px 32px rgb(29 29 31 / 0.16);
+    text-align: left;
+  }
+
+  .panel p {
+    padding: 0.35rem 0.75rem;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  ul :global(a) {
+    display: block;
+    padding: 0.55rem 0.75rem;
+    border-radius: 5px;
+    color: var(--ink);
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+
+  ul :global(a:is(:hover, :focus)) {
+    background: var(--stock-1);
+  }
+
+  ul :global(span) {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
+  .large {
+    max-width: 40rem;
+  }
+
+  .large input {
+    padding: 0.95rem 1.25rem 0.95rem 3.5rem;
+    font-size: 1.125rem;
+  }
+
+  .large svg {
+    left: 1.2rem;
+  }
+
+  @media (max-width: 39.99rem) {
+    help-search {
+      max-width: none;
+    }
+
+    .panel {
+      min-width: 0;
+    }
+  }
+</style>

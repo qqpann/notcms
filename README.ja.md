@@ -142,6 +142,7 @@ npx notcms pull --check
 
 - 📚 [Next.js シンプルブログのテンプレート](https://github.com/qqpann/notcms/tree/main/examples/nextjs-simple-blog-template)
 - 🚀 [Astro でブログを作る](https://docs.notcms.com/ja/examples/astro)
+- 🧱 Astro のテンプレート（[ブログ](examples/astro-blog-template/README.md)、[企業サイト](examples/astro-company-template/README.md)、[ヘルプセンター](examples/astro-help-center-template/README.md)）。アカウントがなくても見本のページつきで動きます
 - 🧩 ブログやリリースノート向けの[公開状態・言語・安定した URL の実装例](examples/content-recipes/README.md)
 - 🎨 [ウェブサイトで公開しているその他のテンプレート](https://www.notcms.com/templates)
 
@@ -178,6 +179,7 @@ npx notcms pull --check
 - `packages/notcms`: [MIT ライセンス](packages/notcms/LICENSE)
 - `packages/notcms-kit`（非推奨）: [MIT ライセンス](packages/notcms-kit/LICENSE)
 - `examples/nextjs-simple-blog-template`: [MIT ライセンス](examples/nextjs-simple-blog-template/LICENSE)
+- `examples/astro-*-template`: [MIT ライセンス](examples/astro-blog-template/LICENSE)
 
 詳細は各ディレクトリのライセンスを参照してください。
 

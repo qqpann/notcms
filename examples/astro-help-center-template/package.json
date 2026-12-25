@@ -1,0 +1,28 @@
+{
+  "name": "astro-help-center-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "demo": "node demo/run.mjs dev",
+    "demo:build": "node demo/run.mjs build",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test src/lib/*.test.mjs",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "astro": "^7.5.2",
+    "marked": "^18.4.0",
+    "notcms": "^1.1.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26",
+    "typescript": "6.0.3"
+  }
+}

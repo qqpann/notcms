@@ -1,0 +1,21 @@
+---
+import Base from "../layouts/Base.astro";
+import { withBase } from "../lib/url";
+import { site } from "../site";
+
+const { labels } = site;
+---
+
+<Base title={labels.notFound}>
+  <div class="section wrap">
+    <h1 class="section-title">{labels.notFound}</h1>
+    <p>{labels.notFoundText}</p>
+    <p><a class="button" href={withBase("/")}>{labels.backHome}</a></p>
+  </div>
+</Base>
+
+<style>
+  p + p {
+    margin-top: 2rem;
+  }
+</style>
