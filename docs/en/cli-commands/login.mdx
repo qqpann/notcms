@@ -1,0 +1,83 @@
+---
+title: login
+description: Log in through the browser and save NotCMS credentials to an env file
+---
+
+## Overview
+
+The `login` command signs the CLI in to NotCMS through your browser and saves the
+workspace credentials to an env file.
+
+```bash
+npx notcms login
+```
+
+`init` already offers browser login when credentials are missing. Run `login`
+on its own to switch workspaces, replace a key, or save credentials to another
+file.
+
+## What it does
+
+1. Opens the NotCMS dashboard in your browser and prints a confirmation code
+2. Waits while you confirm the code and select a workspace
+3. Saves `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` to `.env.local`
+4. Suggests running `notcms pull` next
+
+If the browser does not open, the command prints the URL to visit. Existing
+`NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` lines in the file are replaced in
+place; other lines are kept. On macOS and Linux the file is made readable only by
+its owner, and the command warns when `.gitignore` does not appear to ignore env
+files.
+
+`login` always starts a new browser login, even when credentials are already set.
+Other commands do not need it when both variables are available.
+
+## Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `-w, --write <PATH>` | Env file to save credentials to | `.env.local` |
+| `-e, --env <PATH>` | Comma-separated environment file paths to load | `.env,.env.local,.dev.vars` |
+
+## Examples
+
+### Log in and pull the schema
+
+```bash
+npx notcms login
+npx notcms pull
+```
+
+### Save credentials for Cloudflare Workers
+
+Wrangler reads local secrets from `.dev.vars`, which the other commands also load
+by default:
+
+```bash
+npx notcms login --write .dev.vars
+```
+
+## Without a browser
+
+Browser login is optional. In CI, containers, remote or agent sessions, and extra
+Git worktrees, create a secret under **Workspace Secrets** in the
+[dashboard](https://dash.notcms.com) and set both variables instead:
+
+```bash
+NOTCMS_SECRET_KEY=ncsec_xxx
+NOTCMS_WORKSPACE_ID=xxx
+```
+
+`init` and `pull` read them from the environment or the env files and never open
+a browser when both are present.
+
+## Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| `Login was denied.` | The request was rejected in the browser. Run `login` again. |
+| `Login timed out. Run the command again to retry.` | The code expired before it was confirmed. Run `login` again. |
+| `Failed to start browser login. Please try again.` | The CLI could not reach NotCMS. Check your network or proxy, then retry. |
+
+The secret key grants read access to the workspace's synchronized content. Keep
+it on the server, and never commit the env file or expose the key to browser code.
