@@ -1,31 +1,44 @@
 ---
 title: Next.js Integration
-description: Fetch NotCMS content in server-rendered Next.js pages
+description: Build a blog list and article pages in Next.js from your Notion database
 ---
 
-Use NotCMS in Next.js server code so the secret key never reaches the browser.
-Start with the [quickstart](/en/quickstart) inside a Next.js App Router project.
-The examples below use NotCMS 0.5.0 or later and a `blog` database with a
-`published` checkbox. Replace names with those in your generated schema.
+This guide adds two pages to a Next.js App Router project: a list of published
+posts at `/blog` and an article page at `/blog/[id]`. Copy each file, replace the
+names with your own, and you have a working blog.
 
-## Use the generated client
+Before you start, finish steps 1 and 2 of the [quickstart](/en/quickstart) in your
+project, so that `src/notcms/schema.ts` and `.env.local` exist.
 
-`notcms init` creates the schema and exports `nc`. Next.js loads `.env.local`
-on the server, so import that client from your server component or server-only
-helper. Do not import it into a component marked `"use client"`.
-If you create a client yourself, pass `schema` to `new Client({ schema })`;
-credentials alone cannot define the typed queries.
+The code assumes the following. Adjust it if your project differs.
 
-## Fetch a public list
+- The database is called `blog` and has a `published` checkbox. Use the names in
+  your generated schema, for example `nc.query.Blog` and `Published`.
+- Your code is in `src/` and `@/` points to it. If your project has no `src/app`
+  folder, create the files in `app/` and `lib/` instead, and import the client
+  from `@/src/notcms/schema`.
 
-Call a helper like this from an async server component. Adjust the relative
-import to the location of your generated schema:
+## 1. Install a Markdown renderer
+
+NotCMS returns the page body as Markdown. This guide renders it with
+[react-markdown](https://github.com/remarkjs/react-markdown), which shows raw
+HTML in the content as text instead of running it.
+
+```bash
+npm install react-markdown remark-gfm
+```
+
+## 2. Fetch published posts
 
 {/* docs-check */}
 ```typescript
-import { nc } from "./notcms/schema";
+// src/lib/posts.ts
+import { cacheLife } from "next/cache";
+import { nc } from "@/notcms/schema";
 
 export async function getPublishedPosts() {
+  "use cache";
+  cacheLife("minutes");
   const [posts, error] = await nc.query.blog.list({
     where: { published: true },
   });
@@ -33,53 +46,133 @@ export async function getPublishedPosts() {
   return posts;
 }
 
-export type BlogSummary = (typeof nc.query.blog.$inferPages)[number];
-```
-
-Render `post.title` and link to `/blog/${post.id}`. Properties you defined in
-Notion are under `post.properties`; the page title and ID are top-level fields.
-Throwing a query error allows a Next.js error boundary to handle service failures
-instead of displaying an empty successful list.
-
-## Fetch a detail page
-
-A property lookup can apply the publication rule while retrieving the body:
-
-{/* docs-check */}
-```typescript
-import { nc } from "./notcms/schema";
-
 export async function getPublishedPost(id: string) {
+  "use cache";
+  cacheLife("minutes");
   const [post, error] = await nc.query.blog.getFirst({
     where: { id: { in: [id] }, published: true },
   });
   if (error) throw error;
   return post;
 }
-
-export type BlogPage = typeof nc.query.blog.$inferPage;
 ```
 
-In `app/blog/[id]/page.tsx`, await `params` to read the ID, call this helper, and
-call Next.js `notFound()` only when the result is `null`. Service errors should
-remain errors. `getFirst` reads synchronized content, so a change in Notion
-becomes visible after the next sync. See [single-page queries](/en/usage/get)
-for the differences from `get(id)`.
+`"use cache"` needs `cacheComponents: true` in `next.config.ts`. Recent versions
+of `create-next-app` turn it on. If your project does not have it, follow
+[Projects without Cache Components](#projects-without-cache-components).
 
-The Markdown body is `post.content`, not `post.properties.content`. Render it
-with a Markdown renderer appropriate for your content's trust level. If HTML is
-allowed, sanitize untrusted HTML before inserting it into the page.
+## 3. Show the list
 
-## Choose a publication and refresh policy
+```tsx
+// src/app/blog/page.tsx
+import Link from "next/link";
+import { getPublishedPosts } from "@/lib/posts";
 
-For scheduled dates, language fallback, and separate list/detail checks, use the
-[tested content recipes](/en/examples/content-recipes). That guide includes
-Next.js route examples with asynchronous `params`. The reusable query and
-publication code lives in
-[`examples/content-recipes`](https://github.com/qqpann/notcms/tree/main/examples/content-recipes)
-and is covered by SDK tests.
+export default async function BlogPage() {
+  const posts = await getPublishedPosts();
+  return (
+    <main>
+      <h1>Blog</h1>
+      {posts.length === 0 && <p>No published posts yet.</p>}
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>
+            <Link href={`/blog/${post.id}`}>{post.title}</Link>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+```
 
-After Notion synchronization, refresh any application cache you configured.
-A statically built deployment needs a rebuild to include edits or remove an
-unpublished page. Choose that behavior for your application explicitly; an SDK
-request does not invalidate Next.js caches or trigger deployments.
+The page title and ID are top-level fields. Properties you defined in Notion are
+under `post.properties`.
+
+## 4. Show the article
+
+```tsx
+// src/app/blog/[id]/page.tsx
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { getPublishedPost } from "@/lib/posts";
+
+type Props = { params: Promise<{ id: string }> };
+
+export default function PostPage({ params }: Props) {
+  return (
+    <main>
+      <Suspense fallback={<p>Loading…</p>}>
+        <Post params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Post({ params }: Props) {
+  const { id } = await params;
+  const post = await getPublishedPost(id);
+  if (!post) notFound();
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <Markdown remarkPlugins={[remarkGfm]}>{post.content}</Markdown>
+    </article>
+  );
+}
+```
+
+The Markdown body is `post.content`, not `post.properties.content`.
+
+## 5. Open the page
+
+Run `npm run dev` and open `http://localhost:3000/blog`.
+
+- **The list is empty:** check the `published` box on a page in Notion, and wait
+  for the next sync. The dashboard shows when the last sync finished.
+- **Headings and lists look like plain text:** Tailwind CSS removes the browser's
+  default styles. Install `@tailwindcss/typography`, add
+  `@plugin "@tailwindcss/typography";` to `globals.css`, and use
+  `<article className="prose">`.
+- **`secretKey is required`:** `.env.local` is missing or was added after the
+  server started. Restart `npm run dev`. When you deploy, set
+  `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` on your hosting service too.
+
+## Projects without Cache Components
+
+If `next.config.ts` has no `cacheComponents: true`, Next.js reports an error for
+`"use cache"`. Make two changes:
+
+1. In `src/lib/posts.ts`, remove the `cacheLife` import and the `"use cache"` and
+   `cacheLife("minutes")` lines.
+2. In both `page.tsx` files, add this line below the imports:
+
+```typescript
+export const revalidate = 60;
+```
+
+Without `revalidate`, Next.js builds the list once and later edits in Notion do
+not appear until you build again.
+
+## When edits appear
+
+An edit in Notion reaches your site in two steps: NotCMS syncs it, then Next.js
+refreshes its cache. With the code above, Next.js refreshes at most once a minute,
+when someone visits the page. An SDK request does not clear Next.js caches or
+start a deployment.
+
+## Before you publish
+
+- Use `nc` only in server code: server components, route handlers, and server-only
+  helpers. Do not import it into a file marked `"use client"`, because the secret
+  key must not reach the browser.
+- Both functions check `published`, so an unpublished page cannot be opened by
+  its ID. Keep the condition in both when you change your rules.
+- Throw query errors as shown. Next.js then shows your `error.tsx` page instead of
+  an empty list. Call `notFound()` only when the result is `null`.
+
+For URLs with a slug, see [single-page queries](/en/usage/get). For scheduled
+dates and multiple languages, see the
+[tested content recipes](/en/examples/content-recipes).
