@@ -1,4 +1,5 @@
 import { Client } from "../src/client";
+import type { Schema } from "../src/types";
 import { schema } from "./sample-schema";
 
 const HOST = "https://api.notcms.com/v1";
@@ -382,6 +383,137 @@ describe("DatabaseHandler", () => {
       expect(pages).toBeUndefined();
       expect(error?.message).toContain("503");
       expect(response).toBe(failed);
+    });
+  });
+
+  describe("expanding relations", () => {
+    const relationSchema = {
+      blog: {
+        id: "blog",
+        properties: { writers: "relation", tags: "multi_select" },
+        relations: { writers: "people" },
+      },
+      people: {
+        id: "people",
+        properties: { name: "title", friends: "relation" },
+        relations: { friends: "people" },
+      },
+    } as const satisfies Schema;
+    const alice = {
+      id: "alice",
+      title: "Alice",
+      properties: { name: "Alice", friends: ["bob"] },
+    };
+    const bob = {
+      id: "bob",
+      title: "Bob",
+      properties: { name: "Bob", friends: [] },
+    };
+    function post(id: string, writers: string[] | null) {
+      return { id, title: id, properties: { writers, tags: ["a"] } };
+    }
+
+    function stubApi(body: unknown) {
+      const fetchMock = vi.fn(async (_input: string) => jsonResponse(body));
+      vi.stubGlobal("fetch", fetchMock);
+      const { blog } = new Client({
+        secretKey: "sk_test",
+        workspaceId: "ws_test",
+        schema: relationSchema,
+      }).query;
+      return { blog, fetchMock };
+    }
+
+    it("returns related pages in relation order from one request", async () => {
+      const { blog, fetchMock } = stubApi({
+        data: [post("p1", ["bob", "deleted", "alice"]), post("p2", ["alice"])],
+        related: { writers: [alice, bob] },
+      });
+
+      const [posts, error] = await blog.list({ expand: ["writers"] });
+
+      expect(error).toBeNull();
+      expect(posts).toEqual([
+        {
+          id: "p1",
+          title: "p1",
+          properties: { writers: [bob, alice], tags: ["a"] },
+        },
+        {
+          id: "p2",
+          title: "p2",
+          properties: { writers: [alice], tags: ["a"] },
+        },
+      ]);
+      expect(requestedParams(fetchMock)).toEqual([{ expand: '["writers"]' }]);
+    });
+
+    it("keeps an empty relation apart from an unset one", async () => {
+      const { blog } = stubApi({
+        data: [post("p1", []), post("p2", null)],
+        related: { writers: [] },
+      });
+      const [posts] = await blog.list({ expand: ["writers"] });
+      expect(posts?.map(({ properties }) => properties.writers)).toEqual([
+        [],
+        null,
+      ]);
+    });
+
+    it("expands pages from get, getFirst, paginate and batches", async () => {
+      const list = {
+        data: [post("p1", ["alice"])],
+        related: { writers: [alice] },
+        nextCursor: null,
+      };
+      const expected = {
+        id: "p1",
+        title: "p1",
+        properties: { writers: [alice], tags: ["a"] },
+      };
+      const expand = '["writers"]';
+
+      const single = stubApi({ ...list, data: list.data[0] });
+      expect((await single.blog.get("p1", { expand: ["writers"] }))[0]).toEqual(
+        expected
+      );
+      expect(single.fetchMock.mock.calls[0][0]).toBe(
+        `${HOST}/ws/ws_test/db/blog/pages/p1?expand=%5B%22writers%22%5D`
+      );
+
+      const { blog, fetchMock } = stubApi(list);
+      expect((await blog.getFirst({ expand: ["writers"] }))[0]).toEqual(
+        expected
+      );
+      expect((await blog.paginate({ expand: ["writers"] }))[0]).toEqual({
+        pages: [expected],
+        nextCursor: null,
+      });
+      expect(
+        (await blog.list({ expand: ["writers"], batchSize: 10 }))[0]
+      ).toEqual([expected]);
+      expect(requestedParams(fetchMock)).toEqual([
+        { include: "content", limit: "1", expand },
+        { limit: "100", expand },
+        { limit: "10", expand },
+      ]);
+    });
+
+    it("keeps page IDs when nothing is expanded", async () => {
+      const { blog, fetchMock } = stubApi({ data: [post("p1", ["alice"])] });
+      const [withoutOption] = await blog.list();
+      const [withEmptyList] = await blog.list({ expand: [] });
+      expect(withoutOption).toEqual([post("p1", ["alice"])]);
+      expect(withEmptyList).toEqual(withoutOption);
+      expect(requestedParams(fetchMock)).toEqual([{}, {}]);
+    });
+
+    it("returns an error instead of IDs when the API sends no related pages", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { blog } = stubApi({ data: [post("p1", ["alice"])] });
+      const [posts, error] = await blog.list({ expand: ["writers"] });
+      expect(posts).toBeUndefined();
+      expect(error?.message).toMatch(/has no related pages for "writers"/);
     });
   });
 

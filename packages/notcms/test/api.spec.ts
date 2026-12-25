@@ -38,7 +38,7 @@ describe("apiRoutes", () => {
   it("builds the CLI schema URL with an encoded workspace ID", () => {
     vi.stubEnv("NOTCMS_API_HOST", "https://api.example.com/v1");
     expect(apiRoutes.schema("ws/1").toString()).toBe(
-      "https://api.example.com/v1/ws/ws%2F1/schema?include=options"
+      "https://api.example.com/v1/ws/ws%2F1/schema?include=options%2Crelations"
     );
   });
 

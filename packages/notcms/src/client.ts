@@ -1,12 +1,20 @@
 import { type ApiBody, apiFetch, apiRoutes, readApiBody } from "./api";
 import type {
+  ExpandOption,
   ListInclude,
   ListOptions,
   ListPagesOptions,
   PageBatch,
   PaginateOptions,
 } from "./query";
-import type { InferDatabaseProperties, Page, Pages, Schema } from "./types";
+import type {
+  ExpandableRelation,
+  InferDatabaseProperties,
+  InferExpandedProperties,
+  Page,
+  Pages,
+  Schema,
+} from "./types";
 import { getEnv } from "./utils/env";
 
 /**
@@ -24,15 +32,72 @@ type QueryResult<T> =
 
 /** The pages of a list request, with `content` when it is included. */
 type ListedPages<
+  TSchema extends Schema,
   TDatabase extends Schema[string],
   TInclude extends readonly ListInclude[],
+  TExpand extends readonly string[],
 > = "content" extends TInclude[number]
-  ? Page<InferDatabaseProperties<TDatabase>>[]
-  : Pages<InferDatabaseProperties<TDatabase>>;
+  ? Page<InferExpandedProperties<TSchema, TDatabase, TExpand[number]>>[]
+  : Pages<InferExpandedProperties<TSchema, TDatabase, TExpand[number]>>;
 
 const DEFAULT_BATCH_SIZE = 100;
 
-class DatabaseHandler<TDatabase extends Schema[string]> {
+function setExpand(url: URL, expand: readonly string[] = []) {
+  if (expand.length > 0) {
+    url.searchParams.set("expand", JSON.stringify(expand));
+  }
+}
+
+/**
+ * Replace the page IDs in the expanded relation properties with the related
+ * pages from the same response. The IDs decide the order. Pages that the API
+ * leaves out, because they are deleted or not synchronized, are skipped.
+ */
+function expandRelations<TPages>(
+  pages: readonly unknown[],
+  expand: readonly string[] = [],
+  related: ApiBody<unknown>["related"] = {}
+): TPages {
+  const pagesByProperty = expand.map((property) => {
+    const relatedPages = related[property];
+    // Leaving the IDs in place would silently break the declared type.
+    if (relatedPages === undefined) {
+      throw new Error(
+        `The NotCMS API response has no related pages for ${JSON.stringify(property)}.`
+      );
+    }
+    return [
+      property,
+      new Map(relatedPages.map((page) => [page.id, page])),
+    ] as const;
+  });
+  if (pagesByProperty.length === 0) return pages as TPages;
+
+  return (pages as { properties: Record<string, unknown> | null }[]).map(
+    ({ properties, ...page }) => ({
+      ...page,
+      properties: properties && {
+        ...properties,
+        ...Object.fromEntries(
+          pagesByProperty.map(([property, pageById]) => {
+            const ids = properties[property];
+            return [
+              property,
+              Array.isArray(ids)
+                ? ids.flatMap((id: string) => pageById.get(id) ?? [])
+                : null,
+            ];
+          })
+        ),
+      },
+    })
+  ) as TPages;
+}
+
+class DatabaseHandler<
+  TDatabase extends Schema[string],
+  TSchema extends Schema = Schema,
+> {
   constructor(
     private secretKey: string,
     private workspaceId: string,
@@ -48,13 +113,6 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   declare readonly $inferPages: Pages<InferDatabaseProperties<TDatabase>>;
 
   // common function to fetch data
-  private fetch<T>(
-    createUrl: () => string | URL,
-    method: "GET"
-  ): Promise<QueryResult<T>> {
-    return this.fetchBody<T, T>(createUrl, method, (body) => body.data);
-  }
-
   // Reads the result from the response body. An error thrown by `read` becomes
   // the error tuple, like a failed request.
   private async fetchBody<T, TResult>(
@@ -84,7 +142,8 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
   /**
    * Retrieves a list of pages from the database.
    * Pages omit `content` unless `include: ["content"]` is passed, which returns
-   * each page's Markdown content in the same request.
+   * each page's Markdown content in the same request. Relations are page IDs
+   * unless they are listed in `expand`, which returns the related pages.
    *
    * Returns every matching page unless `limit` is passed. Pass `batchSize` to
    * fetch them in several requests; the third tuple value is then the last
@@ -102,35 +161,58 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    *      - `Error`: The error encountered.
    *      - `Response | undefined`: The optional HTTP response object.
    */
-  list<const TInclude extends readonly ListInclude[] = []>(
-    options?: ListPagesOptions<TDatabase, TInclude>
-  ): Promise<QueryResult<ListedPages<TDatabase, TInclude>>> {
+  list<
+    const TInclude extends readonly ListInclude[] = [],
+    const TExpand extends readonly ExpandableRelation<TDatabase>[] = [],
+  >(
+    options?: ListPagesOptions<TDatabase, TInclude, TExpand>
+  ): Promise<QueryResult<ListedPages<TSchema, TDatabase, TInclude, TExpand>>> {
     if (options?.batchSize !== undefined) {
       return this.listInBatches(options, options.batchSize);
     }
-    return this.fetch<ListedPages<TDatabase, TInclude>>(() => {
-      const url = this.pagesUrl(options);
-      if (options?.limit !== undefined) {
-        url.searchParams.set("limit", String(options.limit));
-      }
-      return url;
-    }, "GET");
+    return this.fetchBody(
+      () => {
+        const url = this.pagesUrl(options);
+        if (options?.limit !== undefined) {
+          url.searchParams.set("limit", String(options.limit));
+        }
+        return url;
+      },
+      "GET",
+      ({ data, related }: ApiBody<unknown[]>) =>
+        expandRelations<ListedPages<TSchema, TDatabase, TInclude, TExpand>>(
+          data,
+          options?.expand,
+          related
+        )
+    );
   }
 
-  private async listInBatches<const TInclude extends readonly ListInclude[]>(
-    options: ListPagesOptions<TDatabase, TInclude>,
+  private async listInBatches<
+    const TInclude extends readonly ListInclude[],
+    const TExpand extends readonly ExpandableRelation<TDatabase>[],
+  >(
+    options: ListPagesOptions<TDatabase, TInclude, TExpand>,
     batchSize: number
-  ): Promise<QueryResult<ListedPages<TDatabase, TInclude>>> {
-    const { where, sort, include, limit = Number.POSITIVE_INFINITY } = options;
-    let pages: ListedPages<TDatabase, TInclude>[number][] = [];
+  ): Promise<QueryResult<ListedPages<TSchema, TDatabase, TInclude, TExpand>>> {
+    const {
+      where,
+      sort,
+      include,
+      expand,
+      limit = Number.POSITIVE_INFINITY,
+    } = options;
+    let pages: ListedPages<TSchema, TDatabase, TInclude, TExpand>[number][] =
+      [];
     let cursor: string | null = null;
     while (true) {
       const [batch, error, response]: QueryResult<
-        PageBatch<ListedPages<TDatabase, TInclude>>
+        PageBatch<ListedPages<TSchema, TDatabase, TInclude, TExpand>>
       > = await this.paginate({
         where,
         sort,
         include,
+        expand,
         limit: Math.min(batchSize, limit - pages.length),
         cursor,
       });
@@ -139,7 +221,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
       cursor = batch.nextCursor;
       if (cursor === null || pages.length >= limit) {
         return [
-          pages as ListedPages<TDatabase, TInclude>,
+          pages as ListedPages<TSchema, TDatabase, TInclude, TExpand>,
           null,
           response,
         ] as const;
@@ -157,13 +239,15 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    * or removed between calls do not make the remaining pages repeat or go
    * missing.
    */
-  paginate<const TInclude extends readonly ListInclude[] = []>(
-    options?: PaginateOptions<TDatabase, TInclude>
-  ): Promise<QueryResult<PageBatch<ListedPages<TDatabase, TInclude>>>> {
-    return this.fetchBody<
-      ListedPages<TDatabase, TInclude>,
-      PageBatch<ListedPages<TDatabase, TInclude>>
-    >(
+  paginate<
+    const TInclude extends readonly ListInclude[] = [],
+    const TExpand extends readonly ExpandableRelation<TDatabase>[] = [],
+  >(
+    options?: PaginateOptions<TDatabase, TInclude, TExpand>
+  ): Promise<
+    QueryResult<PageBatch<ListedPages<TSchema, TDatabase, TInclude, TExpand>>>
+  > {
+    return this.fetchBody(
       () => {
         const url = this.pagesUrl(options);
         url.searchParams.set(
@@ -176,14 +260,19 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
         return url;
       },
       "GET",
-      ({ data, nextCursor }) => {
+      ({ data, nextCursor, related }: ApiBody<unknown[]>) => {
         // Treating a missing cursor as the end would silently drop pages.
         if (nextCursor === undefined) {
           throw new Error(
             "The NotCMS API response has no nextCursor, so there is no way to tell whether more pages exist."
           );
         }
-        return { pages: data, nextCursor };
+        return {
+          pages: expandRelations<
+            ListedPages<TSchema, TDatabase, TInclude, TExpand>
+          >(data, options?.expand, related),
+          nextCursor,
+        };
       }
     );
   }
@@ -194,22 +283,34 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    * (`limit=1&include=content`), so content comes from the synchronized data
    * that list() reads. Errors retain the usual error tuple and response.
    */
-  async getFirst(
-    options?: ListOptions<TDatabase>
-  ): Promise<QueryResult<Page<InferDatabaseProperties<TDatabase>> | null>> {
-    const [pages, error, response] = await this.fetch<
-      Page<InferDatabaseProperties<TDatabase>>[]
-    >(() => {
-      const url = this.pagesUrl({ ...options, include: ["content"] });
-      url.searchParams.set("limit", "1");
-      return url.toString();
-    }, "GET");
-    if (error !== null) return [undefined, error, response] as const;
-    return [pages.length > 0 ? pages[0] : null, null, response] as const;
+  getFirst<const TExpand extends readonly ExpandableRelation<TDatabase>[] = []>(
+    options?: ListOptions<TDatabase> & ExpandOption<TDatabase, TExpand>
+  ): Promise<
+    QueryResult<Page<
+      InferExpandedProperties<TSchema, TDatabase, TExpand[number]>
+    > | null>
+  > {
+    return this.fetchBody(
+      () => {
+        const url = this.pagesUrl({ ...options, include: ["content"] });
+        url.searchParams.set("limit", "1");
+        return url;
+      },
+      "GET",
+      ({ data, related }: ApiBody<unknown[]>) => {
+        const [page = null] = expandRelations<
+          Page<InferExpandedProperties<TSchema, TDatabase, TExpand[number]>>[]
+        >(data, options?.expand, related);
+        return page;
+      }
+    );
   }
 
   private pagesUrl(
-    options?: ListOptions<TDatabase> & { include?: readonly ListInclude[] }
+    options?: ListOptions<TDatabase> & {
+      include?: readonly ListInclude[];
+      expand?: readonly string[];
+    }
   ) {
     const url = apiRoutes.pages(this.workspaceId, this.databaseId);
     if (options?.where !== undefined) {
@@ -221,6 +322,7 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
     if (options?.include?.includes("content")) {
       url.searchParams.set("include", "content");
     }
+    setExpand(url, options?.expand);
     return url;
   }
 
@@ -229,6 +331,8 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    *
    * @template TDatabase - The database schema.
    * @param {string} pageId - The ID of the page to retrieve.
+   * @param options - `expand` lists the relations to return as the related
+   *   pages instead of page IDs.
    * @returns {Promise<[Page<InferDatabaseProperties<TDatabase>>, null, Response] | [undefined, Error, Response | undefined]>}
    * - A Promise that resolves to either:
    *    - `[Page<InferDatabaseProperties<TDatabase>>, null, Response]` on success, where:
@@ -240,12 +344,25 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
    *      - `Error`: The error encountered.
    *      - `Response | undefined`: The optional HTTP response object.
    */
-  get(
-    pageId: string
-  ): Promise<QueryResult<Page<InferDatabaseProperties<TDatabase>>>> {
-    return this.fetch<Page<InferDatabaseProperties<TDatabase>>>(
-      () => apiRoutes.page(this.workspaceId, this.databaseId, pageId),
-      "GET"
+  get<const TExpand extends readonly ExpandableRelation<TDatabase>[] = []>(
+    pageId: string,
+    options?: ExpandOption<TDatabase, TExpand>
+  ): Promise<
+    QueryResult<
+      Page<InferExpandedProperties<TSchema, TDatabase, TExpand[number]>>
+    >
+  > {
+    return this.fetchBody(
+      () => {
+        const url = apiRoutes.page(this.workspaceId, this.databaseId, pageId);
+        setExpand(url, options?.expand);
+        return url;
+      },
+      "GET",
+      ({ data, related }: ApiBody<unknown>) =>
+        expandRelations<
+          [Page<InferExpandedProperties<TSchema, TDatabase, TExpand[number]>>]
+        >([data], options?.expand, related)[0]
     );
   }
 }
@@ -255,7 +372,7 @@ export class Client<TSchema extends Schema> {
   private workspaceId: string;
 
   query: {
-    [K in keyof TSchema]: DatabaseHandler<TSchema[K]>;
+    [K in keyof TSchema]: DatabaseHandler<TSchema[K], TSchema>;
   };
 
   constructor(options?: {
@@ -281,7 +398,7 @@ export class Client<TSchema extends Schema> {
     this.secretKey = secretKey;
     this.workspaceId = workspaceId;
     this.query = Object.create(null) as {
-      [K in keyof TSchema]: DatabaseHandler<TSchema[K]>;
+      [K in keyof TSchema]: DatabaseHandler<TSchema[K], TSchema>;
     };
     const schema = options?.schema;
     if (!schema) {

@@ -9,6 +9,15 @@ export const schema = {
       title: "title",
       published: "checkbox",
       slug: "rich_text",
+      writers: "relation",
+    },
+    relations: { writers: "example-writers" },
+  },
+  writers: {
+    id: "example-writers",
+    properties: {
+      name: "title",
+      avatar: "files",
     },
   },
 } as const satisfies Schema;

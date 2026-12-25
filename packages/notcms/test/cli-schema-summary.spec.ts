@@ -35,6 +35,49 @@ describe("schema change summary", () => {
     });
   });
 
+  it("reports related databases by name", () => {
+    function workspace(
+      relations: Record<string, string> | undefined,
+      peopleId = "people_id"
+    ): Schema {
+      return {
+        blog: {
+          id: "blog_id",
+          properties: { writers: "relation" },
+          ...(relations && { relations }),
+        },
+        people: { id: peopleId, properties: {} },
+      };
+    }
+    function changes(previous: Schema, next: Schema) {
+      return summarizeSchema(module(previous), next);
+    }
+
+    const none = workspace(undefined);
+    const people = workspace({ writers: "people_id" });
+    const blog = workspace({ writers: "blog_id" });
+    expect(changes(none, people)).toEqual({
+      status: "compared",
+      changes: ['Added related database: "blog"."writers" -> "people"'],
+    });
+    expect(changes(people, blog)).toEqual({
+      status: "compared",
+      changes: [
+        'Changed related database: "blog"."writers"\n  "people" -> "blog"',
+      ],
+    });
+    expect(changes(people, none)).toEqual({
+      status: "compared",
+      changes: ['Removed related database: "blog"."writers"'],
+    });
+    expect(changes(people, workspace({ writers: "new_id" }, "new_id"))).toEqual(
+      {
+        status: "compared",
+        changes: ['Changed database ID: "people"\n  "people_id" -> "new_id"'],
+      }
+    );
+  });
+
   it("ignores key order, whitespace, bare keys, comments and trailing commas", () => {
     const existing = `import { Client } from "notcms";
       export const schema = {

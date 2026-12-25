@@ -29,6 +29,14 @@ export type SchemaChange =
       property: string;
       available: boolean;
     }
+  | {
+      /** `before` and `after` name the related database, or null if unknown. */
+      kind: "relation-target-changed";
+      database: string;
+      property: string;
+      before: string | null;
+      after: string | null;
+    }
   | { kind: "database-added"; database: string }
   | { kind: "database-removed"; database: string }
   | {
@@ -429,6 +437,23 @@ export function diffSchemas(previous: Schema, current: Schema): SchemaChange[] {
         if (!afterOptions?.includes(option))
           changes.push({ kind: "option-removed", database, property, option });
       }
+      const beforeRelation = relatedDatabaseId(before, property);
+      const afterRelation = relatedDatabaseId(after, property);
+      const beforeRelatedName = databaseLabel(previous, beforeRelation);
+      const afterRelatedName = databaseLabel(current, afterRelation);
+      // The same name with another ID is reported as a changed database ID.
+      if (
+        beforeRelation !== afterRelation &&
+        beforeRelatedName !== afterRelatedName
+      ) {
+        changes.push({
+          kind: "relation-target-changed",
+          database,
+          property,
+          before: beforeRelatedName,
+          after: afterRelatedName,
+        });
+      }
       const beforeType = before.properties[property];
       const afterType = after.properties[property];
       if (beforeType !== afterType) {
@@ -444,6 +469,21 @@ export function diffSchemas(previous: Schema, current: Schema): SchemaChange[] {
   }
 
   return changes;
+}
+
+function relatedDatabaseId(
+  database: Schema[string],
+  property: string
+): string | null {
+  return database.relations && hasOwn(database.relations, property)
+    ? database.relations[property]
+    : null;
+}
+
+/** The name of the database with this ID, or the ID when it is not listed. */
+function databaseLabel(schema: Schema, id: string | null): string | null {
+  if (id === null) return null;
+  return Object.keys(schema).find((name) => schema[name].id === id) ?? id;
 }
 
 function hasOwn(object: object, key: PropertyKey): boolean {
@@ -477,6 +517,18 @@ export function formatSchemaChanges(
         lines.push(
           `${change.available ? "Added" : "Removed"} option metadata: ${propertyLabel(change)}`
         );
+        break;
+      case "relation-target-changed":
+        if (change.before !== null && change.after !== null) {
+          lines.push(`Changed related database: ${propertyLabel(change)}`);
+          lines.push(`  ${quote(change.before)} -> ${quote(change.after)}`);
+        } else if (change.after !== null) {
+          lines.push(
+            `Added related database: ${propertyLabel(change)} -> ${quote(change.after)}`
+          );
+        } else {
+          lines.push(`Removed related database: ${propertyLabel(change)}`);
+        }
         break;
       case "database-added":
         lines.push(`Added database: ${quote(change.database)}`);

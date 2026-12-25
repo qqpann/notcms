@@ -60,6 +60,30 @@ Use an explicit sort when “first” matters. For a slug route, keep slugs uniq
 your content workflow, and manage redirects when they change. See the
 [URL recipes](/en/examples/content-recipes) for language-specific slugs and ID fallbacks.
 
+## Return related pages
+
+Pass relation properties in `expand` to get the related pages instead of their
+IDs. It works the same as in [list()](/en/usage/list#return-related-pages):
+
+{/* docs-check */}
+```ts
+import { nc } from "./notcms/schema";
+
+const [post, error] = await nc.query.blog.getFirst({
+  where: { slug: "hello-world" },
+  expand: ["writers"],
+});
+if (error) throw error;
+console.log(post?.properties.writers?.map((writer) => writer.title));
+```
+
+`get` takes it as the second argument: `get("page-id-123", { expand: ["writers"] })`.
+The related pages come from the synchronized data in both cases.
+
+<Note>
+`expand` is available in NotCMS 1.2.0 and later.
+</Note>
+
 ## Images and files
 
 Notion's own file URLs are signed and expire after about an hour. NotCMS copies

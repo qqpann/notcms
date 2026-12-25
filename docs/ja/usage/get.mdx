@@ -57,6 +57,30 @@ const [post, error] = await nc.query.blog.getFirst({
 変更時のリダイレクトをサイト側で管理します。言語別slugやIDによる代替は
 [URLレシピ](/ja/examples/content-recipes)を参照してください。
 
+## 関連先のページを返す
+
+relationプロパティを `expand` に渡すと、IDの代わりに関連先のページを返します。
+動作は [list()](/ja/usage/list#関連先のページを返す) と同じです。
+
+{/* docs-check */}
+```ts
+import { nc } from "./notcms/schema";
+
+const [post, error] = await nc.query.blog.getFirst({
+  where: { slug: "hello-world" },
+  expand: ["writers"],
+});
+if (error) throw error;
+console.log(post?.properties.writers?.map((writer) => writer.title));
+```
+
+`get` では `get("page-id-123", { expand: ["writers"] })` のように第2引数に渡します。
+関連先のページは、どちらも同期済みの内容を返します。
+
+<Note>
+`expand` は NotCMS 1.2.0 以降で利用できます。
+</Note>
+
 ## 画像とファイル
 
 Notion自体のファイルURLは署名付きで、約1時間で失効します。NotCMSは画像、`files` プロパティのファイル、

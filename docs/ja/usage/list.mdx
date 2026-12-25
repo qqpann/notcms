@@ -141,11 +141,54 @@ export async function loadPosts(cursor: string | null) {
 }
 ```
 
-最初は `null` を渡し、次からは `nextCursor` を渡します。最後のページまで読むと `nextCursor` は `null` になります。`where`・`sort`・`include` は毎回同じものを渡してください。途中でページが追加・削除されても、残りのページが重複したり抜けたりしません。途中で並べ替えの値が変わったページは、前後の回に移ることがあります。カーソルの形は変わることがあるため、保存しないでください。
+最初は `null` を渡し、次からは `nextCursor` を渡します。最後のページまで読むと `nextCursor` は `null` になります。`where`・`sort`・`include`・`expand` は毎回同じものを渡してください。途中でページが追加・削除されても、残りのページが重複したり抜けたりしません。途中で並べ替えの値が変わったページは、前後の回に移ることがあります。カーソルの形は変わることがあるため、保存しないでください。
 
-## 関連ページをIDで一括取得
+## 関連先のページを返す
 
-relationはNotionのページIDの配列です。関連先のデータベースを選び、1回につき最大100件のIDで取得できます。
+relationプロパティの値は、NotionのページIDの配列です。プロパティ名を `expand` に渡すと、IDの代わりに関連先のページを同じリクエストで取得できます。
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+const [posts, error] = await nc.query.blog.list({
+  where: { published: true },
+  expand: ["writers"],
+});
+if (error) throw error;
+
+for (const post of posts) {
+  const names = post.properties.writers?.map((writer) => writer.title) ?? [];
+  console.log(post.title, names.join(", "));
+}
+```
+
+関連先のページは `id`・`title`・`properties` を持ち、関連先のデータベースのスキーマで型が付きます。並びはNotionのrelationの順です。削除済み・未同期のページは含めず、値のないrelationは `null` になります。
+
+- `expand` は [`get` と `getFirst`](/ja/usage/get)、`include`・`limit`・`batchSize`・`paginate` でも使えます。
+- 展開するのは1段階だけです。関連先のページのrelationはIDのままです。関連先のページに `content` は付きません。
+- 関連先のデータベースも、同じNotCMSワークスペースに追加されている必要があります。`notcms pull` は、展開できるrelationを生成スキーマの [`relations`](/ja/cli-commands/pull#関連先のデータベース) に出力します。
+- 1回に展開できるプロパティは10個までです。
+
+コンポーネントの引数などで、展開したページの型に名前を付ける場合は次のように書きます。
+
+{/* docs-check */}
+```typescript
+import type { InferExpandedProperties, Page } from "notcms";
+import type { schema } from "./notcms/schema";
+
+type Post = Page<
+  InferExpandedProperties<typeof schema, typeof schema.blog, "writers">
+>;
+```
+
+<Note>
+`expand` は NotCMS 1.2.0 以降で利用できます。パッケージを更新したら `notcms pull` を再実行し、スキーマに `relations` を追加してください。
+</Note>
+
+## ページをIDで一括取得
+
+`id: { in: [...] }` は、指定したページIDのページを返します。1回につき最大100件です。関連先のページの `content` が必要なときや、ページIDを別の場所から得たときに使います。
 
 ```typescript
 const [posts, postsError] = await nc.query.blog.list({ where: { published: true } });
@@ -162,7 +205,7 @@ const orderedWriters = ids.flatMap(id => {
 
 重複を除いたIDが100件を超える場合は100件ずつに分割します。空配列は空の結果、100件超はHTTP 400です。未登録・削除済み・未同期・対象外のページは結果に含めません。IDの重複を除き、UUIDのハイフン・大文字小文字を正規化します。結果は通常の並べ替え順で、入力順ではありません。上のようにMapを使うとrelationの順を復元できます（NotionとNotCMSが返す正規形のIDは一致します）。
 
-型は取得先として選んだDBの型です。再帰的に展開しないため、自己参照や循環参照で追加リクエストは発生しません。`id: { in: [...] }` はページIDを指します。スキーマに `id` プロパティがある場合、`id: { equals: "値" }` などの通常条件はそのプロパティに適用されます。
+型は取得先として選んだDBの型です。`id: { in: [...] }` はページIDを指します。スキーマに `id` プロパティがある場合、`id: { equals: "値" }` などの通常条件はそのプロパティに適用されます。
 
 エラータプル・HTTP 429・再試行の扱いは[エラーとレート制限](/ja/usage/errors-and-rate-limits)を参照してください。
 

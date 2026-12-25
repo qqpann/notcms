@@ -1,4 +1,5 @@
 import type {
+  ExpandableRelation,
   InferDatabaseProperties,
   Properties,
   PropertyType,
@@ -80,15 +81,30 @@ type IncludeOption<TInclude extends readonly ListInclude[]> = {
   include?: TInclude;
 };
 
+/** Selects the relations to return as pages instead of page IDs. */
+export type ExpandOption<
+  TDatabase extends Schema[string],
+  TExpand extends readonly ExpandableRelation<TDatabase>[] = [],
+> = {
+  /**
+   * Relation properties to return as the related pages instead of their IDs,
+   * in the same request. The related pages have their `id`, `title` and
+   * `properties`; their own relations stay IDs.
+   */
+  expand?: TExpand;
+};
+
 /**
- * Options for `list()`: `ListOptions` plus fields to include in each page and
- * how many pages to fetch.
+ * Options for `list()`: `ListOptions` plus fields to include in each page,
+ * relations to expand and how many pages to fetch.
  */
 export type ListPagesOptions<
   TDatabase extends Schema[string],
   TInclude extends readonly ListInclude[] = readonly ListInclude[],
+  TExpand extends readonly ExpandableRelation<TDatabase>[] = [],
 > = ListOptions<TDatabase> &
-  IncludeOption<TInclude> & {
+  IncludeOption<TInclude> &
+  ExpandOption<TDatabase, TExpand> & {
     /**
      * Return at most this many pages, counted after `where` and `sort`.
      * Without it, `list()` returns every matching page.
@@ -106,8 +122,10 @@ export type ListPagesOptions<
 export type PaginateOptions<
   TDatabase extends Schema[string],
   TInclude extends readonly ListInclude[] = readonly ListInclude[],
+  TExpand extends readonly ExpandableRelation<TDatabase>[] = [],
 > = ListOptions<TDatabase> &
-  IncludeOption<TInclude> & {
+  IncludeOption<TInclude> &
+  ExpandOption<TDatabase, TExpand> & {
     /** Return at most this many pages per call. Defaults to 100. */
     limit?: number;
     /**
