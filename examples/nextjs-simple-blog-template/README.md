@@ -71,3 +71,24 @@ so an edit in Notion appears after NotCMS syncs it.
 Commit git changes, push to GitHub, and deploy (to Vercel or your choice). Set
 `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` in your hosting provider's
 environment variables too.
+
+### Images from other hosts
+
+Files uploaded to a Files & media property in Notion are served from
+`api.notcms.com`, which `next.config.mjs` already allows for `next/image`. A Files
+& media value can also be an external link, and NotCMS returns that link's own
+URL. `next/image` rejects a host that is not allowed, so the page fails to
+render. Add each host you link to under `images.remotePatterns`:
+
+```js
+// next.config.mjs
+images: {
+  remotePatterns: [
+    { protocol: "https", hostname: "api.notcms.com", pathname: "/v1/**" },
+    { protocol: "https", hostname: "images.example.com" },
+  ],
+},
+```
+
+Upload images to Notion instead of linking them when you cannot list the hosts in
+advance.

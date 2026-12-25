@@ -1,0 +1,116 @@
+---
+title: スキーマと型
+description: NotionのプロパティとTypeScriptの型の対応と、推論されたページ型の使い方
+---
+
+`notcms pull`は、各データベースのIDとプロパティの型を並べたスキーマモジュールを書き出します。
+SDKはこの型から、返すページの形を推論します。
+
+{/* docs-check */}
+```typescript
+import { nc } from "./notcms/schema";
+
+type BlogPost = typeof nc.query.blog.$inferPage;
+type BlogPostList = typeof nc.query.blog.$inferPages;
+
+function postUrl(post: BlogPostList[number]) {
+  return `/blog/${post.properties.slug ?? post.id}`;
+}
+
+function wordCount(post: BlogPost) {
+  return post.content.split(/\s+/).length;
+}
+```
+
+## ページの形
+
+| フィールド | 型 | 返すメソッド |
+| --- | --- | --- |
+| `id` | `string` | `list`、`get`、`getFirst` |
+| `title` | `string` | `list`、`get`、`getFirst` |
+| `properties` | スキーマのプロパティごとのキー。型は下の表のとおり | `list`、`get`、`getFirst` |
+| `content` | `string`（Markdown） | `get`、`getFirst`、`list({ include: ["content"] })` |
+
+`$inferPage`は`content`を含むページの型です。`$inferPages`は`include`なしの`list()`が返す配列の型で、
+要素に`content`はありません。
+
+## プロパティの型
+
+プロパティの値はどれも`null`になりえます。たとえばNotionで空のときや、まだ同期されていないときです。
+値を使う前に`null`を確認してください。
+
+| Notionの種類 | スキーマの値 | TypeScriptの型 | 値 |
+| --- | --- | --- | --- |
+| チェックボックス | `checkbox` | `boolean \| null` | |
+| 数値 | `number` | `number \| null` | |
+| タイトル | `title` | `string \| null` | 書式を除いたテキスト |
+| テキスト | `rich_text` | `string \| null` | 書式を除いたテキスト |
+| セレクト | `select` | `string \| null` | 選択肢の名前。[選択肢](#セレクトとステータスの選択肢)が分かる場合は名前のユニオン |
+| ステータス | `status` | `string \| null` | 選択肢の名前。選択肢が分かる場合は名前のユニオン |
+| マルチセレクト | `multi_select` | `string[] \| null` | 選択肢の名前。選択肢が分かる場合は名前のユニオン |
+| URL、メール、電話 | `url`、`email`、`phone_number` | `string \| null` | |
+| 日付 | `date` | `string \| null` | ISO 8601の開始日時。期間は`"<開始> - <終了>"` |
+| 作成日時、最終更新日時 | `created_time`、`last_edited_time` | `string \| null` | ISO 8601のタイムスタンプ |
+| 作成者、最終更新者、ユーザー | `created_by`、`last_edited_by`、`people` | `string \| null`（`people`は`string[] \| null`） | ユーザー名。名前を取得できない場合はユーザーID |
+| ファイル&メディア | `files` | `string[] \| null` | URL。Notionにアップロードしたファイルは`api.notcms.com`から配信し、外部リンクは元のURLのまま |
+| リレーション | `relation` | `string[] \| null` | 関連ページのID。[関連ページの取得](/ja/usage/list)を参照 |
+| 数式 | `formula` | `string \| number \| boolean \| null` | 数式の結果に合わせた値。日付の結果は日付文字列 |
+| ロールアップ | `rollup` | `string \| number \| string[] \| null` | 数値、日付文字列、または集計した値の文字列配列 |
+| ID | `unique_id` | `string \| null` | 接頭辞と番号を`_`でつないだ文字列 |
+
+表にないNotionのプロパティ（ボタン、場所、認証など）は生成されるスキーマに含まれず、
+`pull`は「Unsupported properties」の警告で一覧を表示します。
+
+## セレクトとステータスの選択肢
+
+最近のCLIで取得したスキーマは、各データベースの選択肢の名前を`options`に含みます。
+SDKは`select`、`status`、`multi_select`の値と`where`の比較値を、その名前に絞り込みます。
+
+```typescript
+export const schema = {
+  blog: {
+    id: "your_notion_database_id",
+    properties: {
+      title: "title",
+      language: "select",
+      tags: "multi_select",
+    },
+    options: {
+      language: ["en", "ja"],
+      tags: ["AI", "Web"],
+    },
+  },
+} as const satisfies Schema;
+
+// post.properties.language: "en" | "ja" | null
+// post.properties.tags: ("AI" | "Web")[] | null
+```
+
+型は最後に取得した時点のスキーマを表します。その後Notionで追加された値をSDKは拒否しないため、
+選択肢を変更したらDBを同期してから`notcms pull`を再実行してください。選択肢の変更の表示は[pull](/ja/cli-commands/pull)を参照してください。
+
+## エクスポートされる型
+
+`notcms`パッケージは、複数のデータベースを扱うコード向けに次の型をエクスポートしています。
+
+| 型 | 説明 |
+| --- | --- |
+| `Schema` | 生成されるスキーマの形。`satisfies`と組み合わせて使う |
+| `PropertyType` | 上の表のスキーマの値のユニオン |
+| `InferDatabaseProperties<T>` | スキーマ内の1つのデータベースの`properties`の型 |
+| `Page<T>`、`Pages<T>` | `content`を含むページと、含まないページの配列 |
+| `ListOptions<T>`、`ListPagesOptions<T>` | `getFirst()`と`list()`のオプション |
+| `Where<T>`、`Sort<T>` | `where`と`sort`のオプション。[絞り込みと並べ替え](/ja/usage/list)を参照 |
+
+ここで`T`は`typeof schema.blog`のような、スキーマ内の1つのデータベースです。
+
+## 次のステップ
+
+<CardGroup cols={2}>
+  <Card title="複数のページを取得する" icon="list" href="/ja/usage/list">
+    絞り込み、並べ替え、本文の取得
+  </Card>
+  <Card title="pull" icon="download" href="/ja/cli-commands/pull">
+    Notionの変更後にスキーマを再生成する
+  </Card>
+</CardGroup>

@@ -117,8 +117,17 @@ const [pages] = await nc.query.blog.list();
 // List posts with their Markdown content in one request
 const [posts] = await nc.query.blog.list({ include: ["content"] });
 
+// Filter and sort on your schema's properties
+const [published] = await nc.query.blog.list({
+  where: { published: true },
+  sort: { title: "asc" },
+});
+
 // Get a specific blog post
 const [page] = await nc.query.blog.get("page_id");
+
+// Find the first page that matches, or null
+const [post] = await nc.query.blog.getFirst({ where: { title: "Hello" } });
 
 // Handle errors
 const [data, error] = await nc.query.blog.list();
@@ -126,6 +135,16 @@ if (error) {
   console.error("Failed to fetch blog posts:", error);
 }
 ```
+
+### Documentation
+
+| Topic | Guide |
+| --- | --- |
+| Set up a project | [Quickstart](https://docs.notcms.com/en/quickstart), [Initializing the client](https://docs.notcms.com/en/usage/initializing-client) |
+| Query content | [List](https://docs.notcms.com/en/usage/list) (filter, sort, include content, relations), [Get](https://docs.notcms.com/en/usage/get) |
+| Types | [Schema and types](https://docs.notcms.com/en/usage/schema-and-types): how each Notion property maps to TypeScript |
+| Errors | [Errors and rate limits](https://docs.notcms.com/en/usage/errors-and-rate-limits) |
+| CLI | [init](https://docs.notcms.com/en/cli-commands/init), [login](https://docs.notcms.com/en/cli-commands/login), [pull](https://docs.notcms.com/en/cli-commands/pull), [schema checks in CI](https://docs.notcms.com/en/cli-commands/schema-ci) |
 
 ### Upgrade from the legacy CLI or SDK
 
