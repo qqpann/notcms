@@ -66,6 +66,17 @@ export const content = createContentReader(nc);
 `connection()` を await してリクエスト時に描画します。表示文言は例なので、
 実際のアプリでは翻訳メッセージへ移してください。
 
+`next.config.ts` に `cacheComponents: true` がある場合（最近の `create-next-app` では最初から有効）、
+リクエスト時に描画するページには読み込み中の表示が必要で、ないとビルドが失敗します。
+このレシピの各 `page.tsx` と同じフォルダに `loading.tsx` を追加してください。
+
+```tsx
+// app/[locale]/releases/loading.tsx
+export default function Loading() {
+  return <p>読み込み中…</p>;
+}
+```
+
 ```tsx
 // app/[locale]/releases/page.tsx
 import { notFound } from "next/navigation";

@@ -229,6 +229,12 @@ export async function typecheckSnippets(snippets, root = repository) {
       path.join(temporary, "notcms/schema.ts"),
       await readFile(path.join(root, "scripts/docs-schema.ts"), "utf8")
     );
+    // Next.js is not a dependency here, so declare only what the guides import.
+    const nextTypes = path.join(temporary, "next.d.ts");
+    await writeFile(
+      nextTypes,
+      'declare module "next/cache" { export function cacheLife(profile: string): void; }\n'
+    );
     const sources = new Map();
     for (const [index, snippet] of snippets.entries()) {
       const filename = path.join(temporary, `example-${index}.ts`);
@@ -236,7 +242,7 @@ export async function typecheckSnippets(snippets, root = repository) {
       await writeFile(filename, `${snippet.code}\nexport {};\n`);
       sources.set(filename, snippet);
     }
-    const program = ts.createProgram([...sources.keys()], {
+    const program = ts.createProgram([nextTypes, ...sources.keys()], {
       strict: true,
       noEmit: true,
       skipLibCheck: true,
@@ -249,7 +255,10 @@ export async function typecheckSnippets(snippets, root = repository) {
           path.dirname(sdkRequire.resolve("@types/node/package.json"))
         ),
       ],
-      paths: { notcms: [path.join(root, "packages/notcms/src/index.ts")] },
+      paths: {
+        notcms: [path.join(root, "packages/notcms/src/index.ts")],
+        "@/*": [path.join(temporary, "*")],
+      },
     });
     return ts.getPreEmitDiagnostics(program).map((diagnostic) => {
       const source = sources.get(diagnostic.file?.fileName);
