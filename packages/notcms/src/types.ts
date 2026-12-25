@@ -65,19 +65,28 @@ export type ExpandableRelation<TDatabase extends Schema[string]> =
     ? Extract<keyof R, string>
     : never;
 
-/** The database in `TSchema` with the ID `TId`. */
 type DatabaseWithId<TSchema extends Schema, TId> = {
   [K in keyof TSchema]: TSchema[K]["id"] extends TId ? TSchema[K] : never;
 }[keyof TSchema];
 
-/** The pages a relation property points to, or `string[]` when unknown. */
+/**
+ * The database in `TSchema` with the ID `TId`, or a database with unknown
+ * properties when `TSchema` leaves it out.
+ */
+type RelatedDatabase<TSchema extends Schema, TId> = [
+  DatabaseWithId<TSchema, TId>,
+] extends [never]
+  ? Schema[string]
+  : DatabaseWithId<TSchema, TId>;
+
+/** The pages that the relation property `TProperty` points to. */
 type RelatedPages<
   TSchema extends Schema,
   TDatabase extends Schema[string],
   TProperty,
 > = TDatabase extends { relations: infer R extends PropertyRelations }
   ? TProperty extends keyof R
-    ? Pages<InferDatabaseProperties<DatabaseWithId<TSchema, R[TProperty]>>>
+    ? Pages<InferDatabaseProperties<RelatedDatabase<TSchema, R[TProperty]>>>
     : never
   : never;
 

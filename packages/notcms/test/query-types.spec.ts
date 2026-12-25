@@ -154,6 +154,17 @@ async function checkExpand(client: Client<typeof relationSchema>) {
   const [batch] = await blog.paginate({ expand: ["writers"] });
   expectTypeOf(batch!.pages[0].properties.writers).toEqualTypeOf<Writers>();
 
+  // The people database was removed from this schema, but not the relation.
+  const { blog: blogOnly } = null! as Client<
+    Pick<typeof relationSchema, "blog">
+  >["query"];
+  const [untyped] = await blogOnly.list({ expand: ["writers"] });
+  const writer = untyped![0].properties.writers![0];
+  expectTypeOf(writer.title).toEqualTypeOf<string>();
+  expectTypeOf(writer.properties.name).toEqualTypeOf<
+    string | number | boolean | string[] | null
+  >();
+
   // Without expand, the types are the same as before.
   const [plain] = await blog.list();
   expectTypeOf(plain!).toEqualTypeOf<typeof blog.$inferPages>();
