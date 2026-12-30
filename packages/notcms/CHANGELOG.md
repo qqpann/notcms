@@ -1,5 +1,44 @@
 # notcms
 
+## 1.2.0
+
+### Minor Changes
+
+- fce2db8: Add a skill that teaches AI coding agents to use NotCMS: querying content, updating the generated schema, keeping the secret key on the server, and filtering out unpublished pages.
+  
+  - `npx notcms skills` asks where to add it: `.claude/skills` for Claude Code, or `.agents/skills` for Codex, Cursor, GitHub Copilot and others. `npx notcms skills claude agents` adds it without asking.
+  - `notcms init` offers it when the project already uses one of these agents. Otherwise it only mentions the command.
+  - A skill file that differs from the packaged one is never replaced without confirmation.
+- 45b3738: Choose which databases the generated schema includes:
+  
+  - `notcms init` asks which databases to include when the workspace has more than one, and saves their IDs as `databases` in `notcms.config.json`. `pull` and `pull --check` then use only those databases.
+  - Configs without `databases` still include every database in the workspace. Keep every database selected in `init` to stay on this setting.
+  - `pull` and `pull --check` stop with an error, without changing the schema file, when a selected database is no longer available.
+  - Running `init` again starts from the current `notcms.config.json` instead of the default schema path.
+  
+  ```json
+  {
+    "schema": "src/notcms/schema.ts",
+    "databases": ["nids_0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"]
+  }
+  ```
+
+### Patch Changes
+
+- 41aa133: `notcms init` shows how to load `.env.local` in an Astro project. Without that line, `astro dev` fails with "secretKey is required".
+- 0974f8f: Update `acorn`, which is bundled into the `notcms` CLI, from 8.19.0 to 8.19.2.
+- 82301ec: Document the public SDK API in editor hovers: `Client` and its options, `query`, `$inferPage`, `$inferPages`, `Schema`, `Page`, `Pages`, `PropertyType`, `InferDatabaseProperties` and `ListOptions` now have JSDoc with links to the guides.
+- a5f4a9e: Make the guidance printed by `notcms init` and `notcms pull` easier to follow.
+  
+  - The next step links to the guide that shows your pages on a site: Next.js, Astro, or the quickstart.
+  - The `next/image` setting is printed as an `images` entry that works in `next.config.ts`, `.mjs`, and `.js`.
+  - When the workspace has no databases, the message links to the dashboard.
+- a28bb3a: `notcms login` keeps waiting for the browser approval when the API is temporarily unavailable (5xx) instead of failing.
+- ccf0945: Require Node.js 22.13 or later. The CLI bundles `commander` and `@inquirer/prompts`, which need Node.js 22.12+ and 22.13+, so `engines` now says `>=22.13` instead of `>=22`.
+- 14b6452: Improve the npm package metadata: a description that says what the package does, more search keywords (`notion-api`, `notion-cms`, `headless-cms`, `nextjs`, `astro`, and others), the product site as the homepage, and a README introduction that explains why to use it.
+- c578e71: `list()`, `getFirst()` and `get()` now return an error tuple (with the `Response`) when a successful API response has no `data` field or `data` has the wrong shape, instead of returning `undefined` as a success or throwing a `TypeError` from `getFirst()`.
+- f31a68b: `notcms login` no longer opens the browser through `cmd /c start` on Windows, so characters such as `&` or `%` in the login URL cannot be interpreted as shell commands.
+
 ## 1.1.1
 
 ### Patch Changes
