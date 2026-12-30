@@ -1,114 +1,218 @@
 ---
 title: Astroとの連携
-description: Notionで記事を書き、Astroで自分のブログを作る
+description: Notionのデータベースから、Astroでブログの一覧と記事ページを作る
 ---
 
-[Astro](https://docs.astro.build/ja/concepts/why-astro/)は、ブログやドキュメントなど、
-コンテンツを読むためのWebサイト作りに適したフレームワークです。
-記事をHTMLとして配信できるので、ブラウザで大量のJavaScriptを動かさずに、軽快なサイトを作れます。
+このガイドでは、[Astro](https://docs.astro.build/ja/concepts/why-astro/)のプロジェクトに2つのページを追加します。
+公開した記事の一覧（`/blog`）と、記事ページ（`/blog/[id]`）です。
+ファイルをそのままコピーし、名前を自分のものに置き換えると、ブログとして動きます。
 
-Notionで記事を書きながら、サイトのデザインやURLは自分で決めたい。
-そんなブログを作るときに、AstroとNotCMSを組み合わせられます。
-NotCMSを通じてNotionの記事を取得し、Astroで作ったページに表示します。
-記事の編集は使い慣れたNotionで続けられ、開発者はサイトの見た目や機能を自由に作れます。
+先に[クイックスタート](/ja/quickstart)の手順1と2をプロジェクト内で済ませ、
+`src/notcms/schema.ts` と `.env.local` がある状態にしてください。
 
-ここでは、Notionの記事からブログの一覧・詳細ページを作る流れを紹介します。
-プロジェクトの作成から試したい場合は、[Astroサンプルのセットアップ手順](https://github.com/qqpann/notcms/tree/main/examples/astro)を参照してください。
+コードでは、データベース名を `blog` とし、`published` チェックボックスを使います。
+生成されたスキーマにある名前に置き換えてください（例：`nc.query.Blog`、`Published`）。
 
-## 記事をサイトに反映する流れ
+## 1. 認証情報を読み込む
 
-Astroは標準で、ビルド時に各ページのHTMLを作る「静的生成」を使います。
-このブログも、ビルド時にNotCMSから記事を取得してページを作ります。
-読者には作成済みのHTMLを配信するため、アクセスのたびに記事を取得する必要がありません。
+CLIは認証情報を `.env.local` に保存します。NotCMSのクライアントは `process.env` から認証情報を読みますが、
+`astro dev` はこのファイルを `process.env` に入れません。`astro.config.mjs` で読み込みます。
 
-記事を更新して公開するまでの流れは次のとおりです。
+```js
+// astro.config.mjs
+import { existsSync } from "node:fs";
+import { defineConfig } from "astro/config";
 
-1. Notionで記事を書く・編集する。
-2. 変更をNotCMSに同期する。
-3. Astroのサイトをビルドし、デプロイする。
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-記事を非公開にした場合も、サイトから取り除くには再ビルド・デプロイが必要です。
-ビルドを待たずに更新を反映したい場合の方法は、後半で紹介します。
-
-## ブログの一覧を作る
-
-まず、Notionのデータベースから公開する記事を選びます。
-たとえば `published` というチェックボックスを用意すると、チェックを入れた記事だけを一覧に出せます。
-
-以下の `nc` は、[NotCMSの初期設定](/ja/cli-commands/init)で生成する、記事を取得するためのクライアントです。
-例ではNotCMSに同期したデータベースを `blog` と呼んでいます。自分のデータベース名に置き換えてください。
-これらのコードは、`.astro` ファイルのフロントマター（冒頭の `---` で囲まれた部分）に書きます。
-
-```ts
-const [posts, error] = await nc.query.blog.list({
-  where: { published: true },
-});
-if (error) throw error;
+export default defineConfig({});
 ```
 
-取得した `posts` をAstroのテンプレートで繰り返し表示すれば、記事一覧になります。
-記事のタイトルは `post.title`、詳細ページへのリンクには `post.id` を使えます。
+すでに設定がある場合は残したまま、先頭の `import` と `if` の行を追加します。
+ホスティングサービスで設定した値がある場合は、ファイルよりそちらが優先されます。
 
-## 記事の詳細ページを作る
+## 2. Markdownの表示に使うパッケージを入れる
 
-一覧の次は、記事を読むためのページを作ります。
-`src/pages/blog/[id].astro` を用意すると、記事のIDごとに `/blog/記事のID` というURLを作れます。
-Astroに作成するURLを伝えるのが `getStaticPaths` です。公開記事の一覧から、各記事のIDを渡します。
+NotCMSはページの本文をMarkdownで返します。このガイドでは[marked](https://marked.js.org/)でHTMLに変換し、
+[sanitize-html](https://github.com/apostrophecms/sanitize-html)で危険なHTMLを取り除きます。
 
-```ts
-export async function getStaticPaths() {
-  const [posts, error] = await nc.query.blog.list({ where: { published: true } });
-  if (error) throw error;
-  return posts.map((post) => ({ params: { id: post.id } }));
+```bash
+npm install marked sanitize-html
+npm install --save-dev @types/sanitize-html
+```
+
+```typescript
+// src/lib/markdown.ts
+import { marked } from "marked";
+import sanitizeHtml from "sanitize-html";
+
+const { allowedAttributes, allowedTags } = sanitizeHtml.defaults;
+
+export async function renderMarkdown(markdown: string) {
+  return sanitizeHtml(await marked.parse(markdown), {
+    // Notionの画像、取り消し線、トグル、ToDoリストを残す
+    allowedTags: [...allowedTags, "img", "del", "details", "summary", "input"],
+    allowedAttributes: {
+      ...allowedAttributes,
+      input: ["type", "checked", "disabled"],
+    },
+  });
 }
 ```
 
-`src/pages/blog/[id].astro` では、そのIDから本文を含むページを取得します。
+## 3. 公開した記事を取得する
 
-```ts
-const [post, error] = await nc.query.blog.get(Astro.params.id!);
-if (error) throw error;
+{/* docs-check */}
+```typescript
+// src/lib/posts.ts
+import { nc } from "../notcms/schema";
+
+export async function getPublishedPosts() {
+  const [posts, error] = await nc.query.blog.list({
+    where: { published: true },
+    include: ["content"],
+  });
+  if (error) throw error;
+  return posts;
+}
 ```
 
-一覧取得後に内容が変わることもあるため、詳細を表示する前にも公開状態を確認します。
-静的生成中にAPI取得が失敗した場合は、不完全なサイトを公開せずビルドを止めます。
+`include: ["content"]` を付けると、すべての記事の本文が1回のリクエストで届きます。
+ビルド中に記事ごとのリクエストは要りません。
 
-## 本文と画像を表示する
+## 4. 一覧を表示する
 
-`post.content` にはMarkdownが入ります。サイトに合ったMarkdownレンダラーを選び、
-生成したHTMLをサニタイズして表示します。実行サンプルでは、レンダラーを決める前でも取得を試せるよう、
-エスケープしたテキストを表示しています。
+```astro
+---
+// src/pages/blog/index.astro
+import { getPublishedPosts } from "../../lib/posts";
 
-Notionに `cover` というファイル＆メディアのプロパティを用意すると、カバー画像も取得できます。
-先頭の画像を表示する例です。
+const posts = await getPublishedPosts();
+---
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ブログ</title>
+  </head>
+  <body>
+    <h1>ブログ</h1>
+    {posts.length === 0 && <p>公開した記事はまだありません。</p>}
+    <ul>
+      {posts.map((post) => (
+        <li><a href={`/blog/${post.id}`}>{post.title}</a></li>
+      ))}
+    </ul>
+  </body>
+</html>
+```
+
+ページのタイトルとIDはトップレベルにあります。
+Notionで定義したプロパティは `post.properties` にあります。
+
+## 5. 記事を表示する
+
+`getStaticPaths` で、作るページをAstroに伝えます。公開した記事だけがページになります。
+
+```astro
+---
+// src/pages/blog/[id].astro
+import { renderMarkdown } from "../../lib/markdown";
+import { getPublishedPosts } from "../../lib/posts";
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const body = await renderMarkdown(post.content);
+---
+
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{post.title}</title>
+  </head>
+  <body>
+    <a href="/blog">記事一覧</a>
+    <article>
+      <h1>{post.title}</h1>
+      <Fragment set:html={body} />
+    </article>
+  </body>
+</html>
+```
+
+カバー画像を表示するには、Notionに `cover` というファイル＆メディアのプロパティを追加し、
+`npx notcms pull` を実行してから、タイトルの上に次のコードを追加します。
 
 ```astro
 {post.properties.cover?.[0] && (
-  <img src={post.properties.cover[0]} alt={post.title} />
+  <img src={post.properties.cover[0]} alt="" />
 )}
 ```
 
-最適化が必要なら、このURLをAstroの画像機能で扱います。
-画像処理はサイト側で選択でき、SDKが特定のレンダラーやレイアウトを要求することはありません。
+## 6. ページを開く
 
-## ビルドを待たずに記事を更新したい場合
+`npm run dev` を実行し、`http://localhost:4321/blog` を開きます。
 
-アクセスのたびにNotCMSから記事を取得する「オンデマンドレンダリング」も選べます。
-この方式では、NotCMSへの同期後、サイト全体を再ビルドせずに更新を反映できます。
-配備先に合う[Astroアダプター](https://docs.astro.build/ja/guides/on-demand-rendering/)が必要です。
+- **`secretKey is required` と表示される場合：** [手順1](#1-認証情報を読み込む)の行を追加し、
+  `npm run dev` を起動し直してください。
+- **一覧が空の場合：** Notionのページで `published` にチェックを入れ、次の同期を待ちます。
+  最後に同期した日時はダッシュボードで確認できます。
+- **追加した記事が404になる、編集が記事ページに出ない場合：** `npm run dev` は記事ページの内容を一度だけ取得します。
+  起動し直してください。
 
-たとえば `/blog/hello-world` のようなURLなら、テキストの `slug` プロパティから
-`getFirst({ where: { slug, published: true } })` で記事を探せます。
-詳しくは[1件のページ取得](/ja/usage/get)を参照してください。
+## サイトを公開する
 
-<Accordion title="公開・運用時に確認すること">
-  - 認証情報はサーバー側だけで扱います。静的生成ではビルド環境、オンデマンドでは配備先の実行環境にも設定します。[環境変数の設定](https://docs.astro.build/ja/guides/environment-variables/)とサンプルを参照してください。
-  - 公開条件は一覧と詳細の両方に適用します。フィルターはワークスペースのキーが読める範囲を制限しません。その利用者へ提供するコンテンツだけを同期してください。メディアのURLは公開URLです。
-  - slugは記事ごとに一意にし、変更するときは旧URLからのリダイレクトを用意します。
-  - オンデマンドでは、記事が見つからない場合は404、APIの取得失敗はサービスエラーとして扱います。
-</Accordion>
+Astroは標準で、サイトをビルドするときに各ページのHTMLを作ります。
+ホスティングサービスのビルド環境に `NOTCMS_SECRET_KEY` と `NOTCMS_WORKSPACE_ID` を設定し、
+ビルドコマンドを `npm run build`、公開するフォルダを `dist` にします。
 
-## Notionのプロパティを変更したら
+Notionの編集は、NotCMSが同期し、そのあとサイトをもう一度ビルドすると反映されます。
+記事を非公開にしたときも同じです。デプロイフックを定期的に実行すると、この作業を自動にできます。
+NotCMSがエラーを返した場合はビルドが止まり、公開中のサイトはそのまま残ります。
 
-Notionのプロパティを変えたら、同期完了後に `npx notcms pull` を実行し、生成された型を確認します。
-[CIでのスキーマ確認](/ja/cli-commands/schema-ci)を使うと、次のデプロイまでにずれを見つけられます。
+## ビルドを待たずに編集を反映する
+
+[オンデマンドレンダリング](https://docs.astro.build/ja/guides/on-demand-rendering/)を使うと、
+アクセスのたびに記事を取得するので、同期が終わりしだい編集がサイトに出ます。
+
+1. 配備先に合うアダプターを追加します（例：`npx astro add node`）。
+2. `src/pages/blog/index.astro` の `---` で囲まれた部分に `export const prerender = false;` を追加します。
+   本文は記事ページごとに取得するようになるので、`src/lib/posts.ts` の `include: ["content"]` は消します。
+3. `src/pages/blog/[id].astro` の `---` で囲まれた部分を、次のコードに置き換えます。
+
+```astro
+---
+// src/pages/blog/[id].astro
+import { renderMarkdown } from "../../lib/markdown";
+import { nc } from "../../notcms/schema";
+
+export const prerender = false;
+
+const [post, error] = await nc.query.blog.getFirst({
+  where: { id: { in: [Astro.params.id!] }, published: true },
+});
+if (error) throw error;
+if (!post) return new Response("Not found", { status: 404 });
+const body = await renderMarkdown(post.content);
+---
+```
+
+`NOTCMS_SECRET_KEY` と `NOTCMS_WORKSPACE_ID` は、ビルド環境だけでなく、動いているサーバーにも必要です。
+
+## 公開する前に
+
+- `nc` は、`---` で囲まれた部分と、そこからimportするファイルだけで使います。
+  シークレットキーがブラウザに渡らないよう、`<script>` や `client:` を付けたコンポーネントではimportしないでください。
+- `published` の条件は、サイトに何を出すかを決めるものです。
+  ワークスペースのキーで読める範囲は変わりません。また、画像のURLは公開URLです。
+- Notionのプロパティを変えたら、同期を待って `npx notcms pull` を実行します。
+  [CIでのスキーマ確認](/ja/cli-commands/schema-ci)を使うと、スキーマが古いままになるのを防げます。
+
+URLにslugを使う場合は[1ページを取得する](/ja/usage/get)を参照してください。
+公開日の予約や複数言語には[コンテンツレシピ](/ja/examples/content-recipes)を利用できます。

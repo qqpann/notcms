@@ -19,6 +19,7 @@ const coreGuides = [
   "usage/list",
   "usage/get",
   "examples/nextjs",
+  "examples/astro",
 ];
 
 async function filesUnder(directory, prefix = "") {
@@ -235,9 +236,13 @@ export async function typecheckSnippets(snippets, root = repository) {
       nextTypes,
       'declare module "next/cache" { export function cacheLife(profile: string): void; }\n'
     );
+    // Guides import the client from src/ as "./notcms/schema" and from a folder
+    // in src/ as "../notcms/schema", so give the second kind its own folder.
+    await mkdir(path.join(temporary, "lib"));
     const sources = new Map();
     for (const [index, snippet] of snippets.entries()) {
-      const filename = path.join(temporary, `example-${index}.ts`);
+      const folder = snippet.code.includes('"../notcms/schema"') ? "lib" : "";
+      const filename = path.join(temporary, folder, `example-${index}.ts`);
       // Each published example is an independent module, never executed.
       await writeFile(filename, `${snippet.code}\nexport {};\n`);
       sources.set(filename, snippet);
