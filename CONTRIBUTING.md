@@ -31,6 +31,8 @@ is picked up without any other change.
 `packages/notcms-kit` is the deprecated standalone CLI. The CLI now ships in
 `notcms` (`npx notcms <command>`), so new work belongs in `packages/notcms`.
 
+`packages/notcms/skills/notcms/SKILL.md` is the skill that `notcms skills` adds to users' projects. Update it when a change to the SDK or CLI makes its instructions wrong.
+
 ## Changesets (Version Management)
 
 This project uses [Changesets](https://github.com/changesets/changesets) for version management and changelog generation.

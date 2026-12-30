@@ -134,6 +134,7 @@ describe("init command", () => {
 
     await init();
 
+    expect(output()).toContain("npx notcms skills");
     expect(loginMocks.loginViaBrowser).not.toHaveBeenCalled();
     expect(dependencyMocks.ensureNotcmsDependency).not.toHaveBeenCalled();
     expect(pullMocks.pullSchema).not.toHaveBeenCalled();

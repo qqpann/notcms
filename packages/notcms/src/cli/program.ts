@@ -1,7 +1,8 @@
 import { config } from "@dotenvx/dotenvx";
 import chalk from "chalk";
-import { Command, Option } from "commander";
+import { Argument, Command, Option } from "commander";
 import { init, login, pull } from "./commands.js";
+import { SKILL_TARGET_NAMES, skills } from "./features/skills.js";
 
 const DEFAULT_ENV_FILES = [".env", ".env.local", ".dev.vars"];
 
@@ -72,6 +73,18 @@ export function createProgram(version: string): Command {
       ".env.local"
     )
     .action(login);
+  program
+    .command("skills")
+    .description(
+      "Add the NotCMS skill for AI coding agents: claude for Claude Code (.claude/skills), agents for Codex, Cursor, GitHub Copilot and others (.agents/skills)"
+    )
+    .addArgument(
+      new Argument(
+        "[targets...]",
+        "Where to add it; asks when omitted"
+      ).choices(SKILL_TARGET_NAMES)
+    )
+    .action((targets: string[]) => skills(targets));
   program
     .command("pull")
     .description(

@@ -22,7 +22,8 @@
     "notcms": "./dist/cli.cjs"
   },
   "files": [
-    "dist/**/*"
+    "dist/**/*",
+    "skills/**/*"
   ],
   "scripts": {
     "build": "tsup",
