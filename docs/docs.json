@@ -73,7 +73,8 @@
               "en/cli-commands/login",
               "en/cli-commands/pull",
               "en/cli-commands/migration",
-              "en/cli-commands/schema-ci"
+              "en/cli-commands/schema-ci",
+              "en/cli-commands/import-wordpress"
             ]
           },
           {
@@ -111,7 +112,8 @@
               "ja/cli-commands/login",
               "ja/cli-commands/pull",
               "ja/cli-commands/migration",
-              "ja/cli-commands/schema-ci"
+              "ja/cli-commands/schema-ci",
+              "ja/cli-commands/import-wordpress"
             ]
           },
           {

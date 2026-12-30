@@ -1,0 +1,157 @@
+---
+title: WordPress から移行する
+description: WordPress の投稿・固定ページ・画像を Notion データベースへ移し、旧 URL も引き継ぎます
+---
+
+`notcms import wordpress` は、WordPress のエクスポートファイルを読み込み、投稿を
+収めた Notion データベースを作ります。作成後は、ほかのデータベースと同じように
+NotCMS から配信できます。
+
+<Note>`notcms` 1.2.0 から利用できます。</Note>
+
+## WordPress との違い
+
+WordPress はコンテンツの保存とサイトの表示を両方担います。NotCMS では Notion で
+記事を書き、表示は自分のサイト（Next.js や Astro など）が担います。
+
+| WordPress | NotCMS での置き換え | インポートで移るか |
+| --- | --- | --- |
+| 投稿・固定ページ | Notion データベースのページ | 移る |
+| 本文の画像・アイキャッチ画像 | Notion にコピーし、NotCMS が配信 | 移る |
+| カテゴリー・タグ・投稿者・抜粋・日付 | Notion のプロパティ | 移る |
+| Yoast SEO・Rank Math のタイトルと説明文 | Notion のプロパティ | 移る（変数を使ったものを除く） |
+| パーマリンク | サイトのルート | リダイレクトの一覧を出力 |
+| カスタム投稿タイプ | Notion データベースのページ | `--post-types` で指定 |
+| カスタムフィールド・独自のタクソノミー | 自分で追加する Notion のプロパティ | 移らない |
+| ショートコード・「最新の投稿」などのブロック | サイト側のコンポーネント | 移らない（レポートに記載） |
+| テーマ・メニュー・ウィジェット | サイトのコード | 移らない |
+| コメント・フォーム・検索・会員機能 | 別のサービスか自作のコード | 移らない |
+
+## 1. エクスポートして内容を確認する
+
+WordPress の管理画面で **ツール > エクスポート** を開き、**すべてのコンテンツ** を
+選んでファイルをダウンロードします。続けてドライランを実行します。アカウントは
+不要で、Notion には何も書き込みません。
+
+```bash
+npx notcms import wordpress export.xml --dry-run
+```
+
+投稿と画像の件数を表示し、`wordpress-import/` に2つのファイルを書き出します。
+
+- `report.json`: ショートコードなど、確認が必要な箇所を投稿ごとに示します。
+- `redirects.json`: 旧 URL と新 URL の対応です。
+
+エクスポートが複数のファイルに分かれている場合は、すべてを一度に渡してください。
+
+## 2. Notion へ取り込む
+
+1. [Notion のパーソナルアクセストークン](https://www.notion.so/developers/tokens)を
+   作成し、`.env.local` に `NOTION_TOKEN` として追加します。このトークンでは、
+   自分が Notion でできる閲覧と変更がすべてできます。有効期限を短くし、移行が
+   終わったら削除してください。
+2. データベースを置く Notion ページを作り、URL をコピーします。
+3. WordPress のサイトを公開したまま、インポートを実行します。画像をサイトから
+   ダウンロードするためです。
+
+```bash
+npx notcms import wordpress export.xml --parent "https://www.notion.so/..."
+```
+
+一部の投稿が失敗したときや途中で止めたときは、`--parent` の代わりに `--database` と
+作成された Notion データベースの URL を指定して、もう一度実行します。取り込み済みの
+投稿は飛ばすため、Notion で加えた編集は残ります。
+
+設定されるプロパティは次のとおりです。
+
+| プロパティ | 型 | 値 |
+| --- | --- | --- |
+| `title` | title | 投稿のタイトル |
+| `slug` | rich_text | WordPress のスラッグ |
+| `published` | checkbox | パスワードのない公開済みの投稿だけオン |
+| `published_at`、`modified_at` | date | UTC の日時 |
+| `type` | select | `post`、`page`、カスタム投稿タイプ |
+| `categories`、`tags` | multi_select | 名前（カンマは除去） |
+| `author` | select | 表示名 |
+| `excerpt` | rich_text | 抜粋 |
+| `thumbnail` | files | アイキャッチ画像 |
+| `seo_title`、`seo_description` | rich_text | Yoast SEO または Rank Math の値 |
+| `wordpress_url`、`wordpress_id` | url、number | インポートの再開に使用 |
+
+下書き、非公開、予約投稿、パスワード付きの投稿は、`published` をオフにして取り込みます。
+NotCMS はデータベースの全ページを返すため、サイト側で `published` による絞り込みを
+行ってください。
+
+## 3. NotCMS に接続する
+
+[ダッシュボード](https://dash.notcms.com)でデータベースを追加して同期し、スキーマを
+生成します。
+
+```bash
+npx notcms init
+```
+
+スラッグから投稿を取得します。
+
+```typescript
+import { nc } from "./notcms/schema";
+
+export async function getPost(slug: string) {
+  const [post, error] = await nc.query.blog.getFirst({
+    where: { slug: { equals: slug }, published: true },
+  });
+  if (error) throw error;
+  return post;
+}
+```
+
+投稿と固定ページは同じスラッグを持つことがあります。レポートに重複が出た場合は、
+`type` でも絞り込んでください。
+
+## 4. 旧 URL を引き継ぐ
+
+`redirects.json` は Next.js の形式です。
+
+```js
+// next.config.mjs
+import redirects from "./wordpress-import/redirects.json" with { type: "json" };
+
+export default {
+  async redirects() {
+    return redirects;
+  },
+};
+```
+
+投稿は `/blog/{slug}`、固定ページは `/{slug}` へ転送します。ルートが違う場合は
+`--path` と `--page-path` で指定します。Notion のページ ID を使うルートには `{id}` を
+使います。このファイルは `--dry-run` でいつでも作り直せます。ただし `{id}` を含む
+場合は `--database` が必要です。
+
+ドメインを切り替える前に、旧 URL をいくつか確認してください。カテゴリー、タグ、
+フィードの URL にアクセスがある場合は、転送を自分で追加してください。
+
+## 5. WordPress を止める前に
+
+`report.json` を確認します。次のものは、まだ WordPress に依存しています。
+
+- コピーできなかった画像。ファイルがない、20 MB を超えている、SVG である場合などです。
+  Notion の無料プランでは、1ファイル 5 MB までです。
+- 動画・音声と、PDF などのファイルへのリンク。これらはコピーしません。
+
+コピーした画像は、[NotCMS のプラン](https://www.notcms.com/ja/pricing)の画像容量に
+含まれます。
+
+## オプション
+
+| オプション | 説明 | 既定値 |
+| --- | --- | --- |
+| `--dry-run` | Notion に書き込まず、エクスポートを確認する | |
+| `--parent <PAGE>` | データベースを作る Notion ページ | |
+| `--database <DATABASE>` | 再開するインポートのデータベース | |
+| `--title <TITLE>` | 新しいデータベースのタイトル | `Blog` |
+| `--post-types <TYPES>` | 取り込む投稿タイプ（カンマ区切り） | `post,page` |
+| `--no-images` | 画像をコピーせず、WordPress の URL を使う | |
+| `--path <PATTERN>` | 投稿の新 URL。`{slug}`、`{id}`、`{type}` を使用可 | `/blog/{slug}` |
+| `--page-path <PATTERN>` | 固定ページの新 URL | `/{slug}` |
+| `--out <DIR>` | 2つのファイルを書き出すディレクトリ | `wordpress-import` |
