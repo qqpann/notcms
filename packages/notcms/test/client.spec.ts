@@ -1,3 +1,4 @@
+import { NotCMSError } from "../src/api";
 import { Client } from "../src/client";
 import { schema } from "./sample-schema";
 
@@ -193,6 +194,140 @@ describe("DatabaseHandler", () => {
     expect(error).toBe(serializationError);
     expect(response).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns a NotCMSError with the status and parsed JSON body", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            { error: "not_found" },
+            { status: 404, statusText: "Not Found" }
+          )
+        )
+    );
+
+    const [data, error] = await createClient().query.abc.get("missing");
+
+    expect(data).toBeUndefined();
+    expect(error).toBeInstanceOf(NotCMSError);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({
+      name: "NotCMSError",
+      status: 404,
+      statusText: "Not Found",
+      body: { error: "not_found" },
+      message: 'Failed to fetch data. [404 Not Found]: {"error":"not_found"}',
+    });
+  });
+
+  it("keeps a non-JSON error body as text", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Bad Gateway", { status: 502 }))
+    );
+
+    const [, error] = await createClient().query.abc.list();
+
+    expect(error).toBeInstanceOf(NotCMSError);
+    expect(error).toMatchObject({ status: 502, body: "Bad Gateway" });
+  });
+
+  it("returns a plain Error when no HTTP response arrives", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const networkError = new TypeError("fetch failed");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(networkError));
+
+    const [, error, response] = await createClient().query.abc.list();
+
+    expect(error).toBe(networkError);
+    expect(error).not.toBeInstanceOf(NotCMSError);
+    expect(response).toBeUndefined();
+  });
+
+  describe("onError", () => {
+    function failingFetch() {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValue(
+            jsonResponse({ error: "not_found" }, { status: 404 })
+          )
+      );
+    }
+
+    function createClientWith(onError?: ((error: Error) => void) | null) {
+      return new Client({
+        secretKey: "sk_test",
+        workspaceId: "ws_test",
+        schema,
+        onError,
+      });
+    }
+
+    it("logs with console.error by default", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      failingFetch();
+
+      const [, error] = await createClientWith().query.abc.get("missing");
+
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError).toHaveBeenCalledWith("Failed to fetch data:", error);
+    });
+
+    it("does not log when onError is null", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      failingFetch();
+
+      const [data, error] =
+        await createClientWith(null).query.abc.get("missing");
+
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(data).toBeUndefined();
+      expect(error).toBeInstanceOf(NotCMSError);
+    });
+
+    it("calls a custom handler instead of console.error", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const onError = vi.fn();
+      failingFetch();
+
+      const [, error] = await createClientWith(onError).query.abc.getFirst();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+
+    it("still returns the error tuple when the handler throws", async () => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const handlerError = new Error("logger is down");
+      failingFetch();
+
+      const [data, error] = await createClientWith(() => {
+        throw handlerError;
+      }).query.abc.list();
+
+      expect(data).toBeUndefined();
+      expect(error).toBeInstanceOf(NotCMSError);
+      expect(consoleError).toHaveBeenCalledWith(
+        "The NotCMS onError handler threw:",
+        handlerError
+      );
+    });
   });
 
   it("preserves Retry-After and returns 429 without retrying", async () => {

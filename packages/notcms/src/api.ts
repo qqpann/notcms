@@ -75,13 +75,51 @@ export function apiFetch(
 }
 
 /**
- * Read the `data` field of a successful content API response. Throws with the
- * status and response body when the response is not OK.
+ * The error a query returns when the API answers with a non-2xx status.
+ *
+ * It extends `Error` and keeps the message format of earlier versions, so code
+ * that only reads `error.message` keeps working. Failures without an HTTP
+ * response, such as a network error, stay plain `Error`s.
+ */
+export class NotCMSError extends Error {
+  /** The HTTP status code of the response, such as 404 or 429. */
+  readonly status: number;
+  /** The HTTP status text of the response. */
+  readonly statusText: string;
+  /**
+   * The response body: the parsed value when the body is JSON, such as
+   * `{ error: "rate_limited" }`, otherwise the body text.
+   */
+  readonly body: unknown;
+
+  constructor(
+    message: string,
+    details: { status: number; statusText: string; body: unknown }
+  ) {
+    super(message);
+    this.name = "NotCMSError";
+    this.status = details.status;
+    this.statusText = details.statusText;
+    this.body = details.body;
+  }
+}
+
+function parseErrorBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Read the `data` field of a successful content API response. Throws a
+ * `NotCMSError` with the status and response body when the response is not OK.
  *
  * `isExpected` checks the shape of `data`. A 2xx response whose body has no
- * `data` field, or whose `data` has the wrong shape, throws too, so callers
- * that return an error tuple report it instead of returning `undefined` (or a
- * value of the wrong type) as a success.
+ * `data` field, or whose `data` has the wrong shape, throws a plain `Error`,
+ * so callers that return an error tuple report it instead of returning
+ * `undefined` (or a value of the wrong type) as a success.
  */
 export async function readApiData<T>(
   response: Response,
@@ -89,8 +127,13 @@ export async function readApiData<T>(
 ): Promise<T> {
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(
-      `Failed to fetch data. [${response.status} ${response.statusText}]: ${errorText}`
+    throw new NotCMSError(
+      `Failed to fetch data. [${response.status} ${response.statusText}]: ${errorText}`,
+      {
+        status: response.status,
+        statusText: response.statusText,
+        body: parseErrorBody(errorText),
+      }
     );
   }
   const body: unknown = await response.json();

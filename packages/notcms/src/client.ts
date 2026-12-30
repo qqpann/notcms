@@ -22,11 +22,22 @@ type QueryResult<T> =
   | readonly [T, null, Response]
   | readonly [undefined, Error, Response | undefined];
 
+/**
+ * Called with each error a query returns. The query still resolves to the
+ * error tuple after the handler runs.
+ */
+export type ErrorHandler = (error: Error) => void;
+
+const logError: ErrorHandler = (error) => {
+  console.error("Failed to fetch data:", error);
+};
+
 class DatabaseHandler<TDatabase extends Schema[string]> {
   constructor(
     private secretKey: string,
     private workspaceId: string,
-    private databaseId: string
+    private databaseId: string,
+    private onError: ErrorHandler | null
   ) {}
 
   /**
@@ -61,13 +72,20 @@ class DatabaseHandler<TDatabase extends Schema[string]> {
       const data = await readApiData<T>(response, isExpected);
 
       return [data, null, response] as const;
-    } catch (error) {
-      console.error("Failed to fetch data:", error);
-      return [
-        undefined,
-        error instanceof Error ? error : Error("Unknown error"),
-        response,
-      ] as const;
+    } catch (caught) {
+      const error = caught instanceof Error ? caught : Error("Unknown error");
+      this.reportError(error);
+      return [undefined, error, response] as const;
+    }
+  }
+
+  // A handler that throws must not turn the error tuple into a rejection.
+  private reportError(error: Error) {
+    if (this.onError === null) return;
+    try {
+      this.onError(error);
+    } catch (handlerError) {
+      console.error("The NotCMS onError handler threw:", handlerError);
     }
   }
 
@@ -218,6 +236,13 @@ export class Client<TSchema extends Schema> {
     secretKey?: string;
     workspaceId?: string;
     schema: TSchema;
+    /**
+     * Called with each error a query returns. Defaults to logging with
+     * `console.error`. Pass `null` to turn the logging off, or a function to
+     * send errors to your own logger. A query that fails returns
+     * `NotCMSError` (with `status` and `body`) for an HTTP error response.
+     */
+    onError?: ErrorHandler | null;
   }) {
     const secretKey = options?.secretKey || getEnv("NOTCMS_SECRET_KEY");
     const workspaceId = options?.workspaceId || getEnv("NOTCMS_WORKSPACE_ID");
@@ -239,6 +264,7 @@ export class Client<TSchema extends Schema> {
     this.query = Object.create(null) as {
       [K in keyof TSchema]: DatabaseHandler<TSchema[K]>;
     };
+    const onError = options?.onError === undefined ? logError : options.onError;
     const schema = options?.schema;
     if (!schema) {
       throw new Error("schema is required.");
@@ -250,7 +276,8 @@ export class Client<TSchema extends Schema> {
         value: new DatabaseHandler(
           this.secretKey,
           this.workspaceId,
-          schema[key].id
+          schema[key].id,
+          onError
         ),
         writable: true,
       });

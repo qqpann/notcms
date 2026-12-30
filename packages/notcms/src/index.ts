@@ -1,3 +1,5 @@
+export { NotCMSError } from "./api";
+export type { ErrorHandler } from "./client";
 export { Client } from "./client";
 export type {
   ListInclude,
