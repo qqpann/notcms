@@ -84,7 +84,10 @@ export function checkConfigKeys(config) {
 // Registries and other package viewers show the README from the published
 // package, away from the repository. Relative links there resolve to a guessed
 // location or not at all, so a published README needs absolute URLs.
-export const publishedReadmes = ["packages/notcms/README.md"];
+export const publishedReadmes = [
+  "packages/notcms/README.md",
+  "packages/notcms_dart/README.md",
+];
 
 export function findRelativeLinks(source) {
   const prose = source.replace(/```[^\n]*\n[\s\S]*?```/g, "");

@@ -1,0 +1,166 @@
+---
+title: Dart と Flutter
+description: notcms の Dart パッケージで、Dart と Flutter から Notion データベースを読む
+---
+
+Dart パッケージ `notcms` は、TypeScript SDK と同じクエリを提供します。`list`、`getFirst`、`get` に加えて、絞り込み、並べ替え、Markdown の本文を扱えます。
+`pull` コマンドは、データベースから型付きのプロパティクラスを生成します。
+
+<Note>
+Dart パッケージはプレビュー版で、まだ pub.dev に公開していません。Git からインストールしてください。
+</Note>
+
+## インストール
+
+```yaml
+# pubspec.yaml
+dependencies:
+  notcms:
+    git:
+      url: https://github.com/qqpann/notcms.git
+      path: packages/notcms_dart
+```
+
+Dart 3.7 以降（Flutter 3.29 以降）が必要です。Web を含むすべてのプラットフォームで動作します。
+
+## シークレットキーを安全に扱う
+
+<Warning>
+シークレットキーは、ワークスペースに登録したすべてのデータベースを読めます。公開していないページも含みます。
+ユーザーがインストールするアプリに組み込んだ値は、アプリから取り出せます。`--dart-define` の値もアプリに組み込まれます。
+</Warning>
+
+モバイル、デスクトップ、Web のアプリにキーを組み込む前に、次の点を確認してください。
+
+- そのワークスペースに登録したデータベースが、すべて公開してよい内容である
+- 全ユーザーで共有する1つの[レート制限](/ja/usage/errors-and-rate-limits)（キーごとに60秒あたり600件）で足りる
+
+当てはまらない場合は、自分のサーバーから NotCMS を呼び出し、アプリはそのサーバーを呼び出すようにしてください。
+
+## 型付きクライアントを生成する
+
+[ダッシュボード](https://dash.notcms.com/)の **Workspace Secrets** で作成した認証情報を `.env` または `.env.local` に書きます。このファイルは Git に含めないでください。
+
+```env
+NOTCMS_SECRET_KEY=your-secret-key
+NOTCMS_WORKSPACE_ID=your-workspace-id
+```
+
+```bash
+dart run notcms pull
+```
+
+`lib/notcms/schema.dart` に `NotCMS` クラスを書き出します。データベースごとにメンバーが1つ、プロパティごとに型付きの getter が1つあります。
+データベースを追加したときや、Notion でプロパティを変更したときは、もう一度実行してください。
+CI では `dart run notcms pull --check` を使うと、ファイルが古い場合に終了コード 1 で終了します。出力先を変えるには `--output <PATH>` を指定します。
+
+```dart
+import 'notcms/schema.dart';
+
+final nc = NotCMS(
+  secretKey: const String.fromEnvironment('NOTCMS_SECRET_KEY'),
+  workspaceId: const String.fromEnvironment('NOTCMS_WORKSPACE_ID'),
+);
+
+final result = await nc.blog.list(
+  where: {'published': true},
+  sort: const NotCMSSort.desc('released_at'),
+);
+for (final post in result.dataOrThrow) {
+  print('${post.title} ${post.properties.slug}');
+}
+```
+
+2つの引数は、省略すると同じ名前の `--dart-define` の値を使います。
+`--dart-define=NOTCMS_SECRET_KEY=... --dart-define=NOTCMS_WORKSPACE_ID=...` を付けてビルドすれば、`NotCMS()` だけで動作します。
+
+Dart の識別子は ASCII に限られます。そのため、名前に ASCII の英数字を含まないデータベースやプロパティ（日本語の名前など）には、メンバーを生成しません。
+生成したファイルには、名前で読む方法をコメントで示します。`client.database('...')` と `properties.raw.string('タイトル')` の形です。
+
+| プロパティの型 | getter の型 |
+| --- | --- |
+| checkbox | `bool?` |
+| number | `num?` |
+| title、rich_text、select、status、url、email、phone_number、unique_id、created_by、last_edited_by | `String?` |
+| date、created_time、last_edited_time | `String?`（`DateTime` で読むには `raw.dateTime(name)`） |
+| multi_select、files、people、relation | `List<String>?` |
+| formula | `Object?`（String、num、bool のいずれか） |
+| rollup | `Object?`（num、String、文字列のリストのいずれか） |
+
+## 生成したコードを使わない場合
+
+```dart
+import 'package:notcms/notcms.dart';
+
+final client = NotCMSClient(secretKey: '...', workspaceId: '...');
+final blog = client.database('your-database-id');
+
+final result = await blog.list();
+for (final post in result.dataOrThrow) {
+  print(post.properties.string('slug'));
+  print(post.properties.boolean('published'));
+  print(post.properties.stringList('tags'));
+}
+```
+
+## クエリ
+
+```dart
+// 本文なしのページ一覧
+await nc.blog.list();
+
+// Markdown の本文付きのページ一覧（1回のリクエスト）
+await nc.blog.list(includeContent: true);
+
+// 条件に合う最初のページ（本文付き）。一致しなければデータは null
+await nc.blog.getFirst(where: {'slug': 'hello-world', 'published': true});
+
+// ID を指定した1ページ（本文付き）
+await nc.blog.get('page-id');
+
+// ID を指定した最大100ページ。リレーション先のページなど
+await nc.writers.list(where: {'id': {'in': post.properties.writers ?? []}});
+```
+
+`where` には、TypeScript SDK の [list()](/ja/usage/list) と同じ条件を Map で書きます。`DateTime` は UTC の日時として送ります。
+プロパティ名と条件は API が検証し、不正な場合は HTTP 400 を返します。
+
+```dart
+await nc.blog.list(
+  where: {
+    'published': true,
+    'language': {'not_equals': 'en'},
+    'tags': {'contains': 'news'},
+    'released_at': {'on_or_before': DateTime.now()},
+  },
+);
+```
+
+`content` は Notion に書かれた Markdown そのままです。生の HTML や任意の URL を含みます。HTML として表示する場合はサニタイズしてください。
+
+## エラー
+
+クエリは、ネットワーク、HTTP、デコードのエラーでは例外を投げません。`NotCMSResult` を返します。中身は `NotCMSSuccess` か `NotCMSFailure` です。
+
+```dart
+final result = await nc.blog.list();
+switch (result) {
+  case NotCMSSuccess(data: final posts):
+    print(posts.length);
+  case NotCMSFailure(:final error, :final statusCode, :final retryAfter):
+    if (statusCode == 429 || statusCode == 503) {
+      // retryAfter の後に再試行する
+    }
+    print(error.message);
+}
+```
+
+`result.dataOrThrow` は、データを返すか `NotCMSException` を投げます。SDK は自動で再試行しません。
+
+## TypeScript SDK との違い
+
+- 結果は `[data, error, response]` のタプルではなく `NotCMSResult` です。
+- `where` と `sort` は、コンパイラーではなく API が実行時に検証します。
+- select、status、multi_select の値は `String` です。選択肢は、生成した getter のドキュメントコメントに並びます。
+- CLI は `pull` だけです。`init` とブラウザーでの `login` はありません。認証情報はダッシュボードからコピーしてください。
+- `list` は `limit` も受け付けます。

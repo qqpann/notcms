@@ -227,7 +227,10 @@ test("finds relative links that break when a registry shows the published README
   ]);
 });
 
-test("the published SDK README uses only absolute links", async () => {
-  assert.deepEqual(publishedReadmes, ["packages/notcms/README.md"]);
+test("the published SDK READMEs use only absolute links", async () => {
+  assert.deepEqual(publishedReadmes, [
+    "packages/notcms/README.md",
+    "packages/notcms_dart/README.md",
+  ]);
   assert.deepEqual(await auditPublishedReadmes(), []);
 });

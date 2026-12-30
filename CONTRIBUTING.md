@@ -31,6 +31,24 @@ is picked up without any other change.
 `packages/notcms-kit` is the deprecated standalone CLI. The CLI now ships in
 `notcms` (`npx notcms <command>`), so new work belongs in `packages/notcms`.
 
+### Dart package
+
+`packages/notcms_dart` is the Dart and Flutter SDK. It is not part of the pnpm
+workspace and has no changeset; its version is in `pubspec.yaml` and
+`CHANGELOG.md`. Use Dart 3.7 or later.
+
+```sh
+cd packages/notcms_dart
+dart pub get
+dart format .
+dart analyze --fatal-infos
+dart test
+```
+
+After changing the generator, run `dart run tool/update_fixture.dart` and
+review the diff of `test/fixtures/schema.g.dart`. Keep its queries in step
+with `packages/notcms/src/client.ts`.
+
 ## Changesets (Version Management)
 
 This project uses [Changesets](https://github.com/changesets/changesets) for version management and changelog generation.

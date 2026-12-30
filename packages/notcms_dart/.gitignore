@@ -1,0 +1,3 @@
+.dart_tool/
+# A library package does not commit its lockfile.
+pubspec.lock

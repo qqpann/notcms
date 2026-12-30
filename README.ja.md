@@ -38,6 +38,7 @@ NotCMS は、Notion を使った CMS の構築を簡単にします。Notion デ
 - 🎯 **シンプルな API**: コンテンツを取得するための分かりやすい API
 - 📝 **Notion をバックエンドに**: Notion の使いやすいエディターでコンテンツを作成
 - 🔄 **フレームワークに依存しない**: サーバー側またはビルド時にコンテンツを取得する JavaScript フレームワーク（Next.js、Astro、Nuxt など）で利用可能
+- 📱 **Dart と Flutter**: 同じクエリを使える [Dart パッケージ](packages/notcms_dart)（プレビュー版）
 - 🛠️ **CLI ツール**: プロジェクトのセットアップ、ブラウザーログイン、スキーマ管理に使う NotCMS CLI を同梱
 
 ## はじめに
