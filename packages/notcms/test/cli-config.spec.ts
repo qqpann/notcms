@@ -28,6 +28,29 @@ describe("cli config", () => {
     });
   });
 
+  it("round-trips the selected databases", async () => {
+    const configPath = path.join(dir, "notcms.config.json");
+    const config = { schema: "src/notcms/schema.ts", databases: ["db_blog"] };
+    await dumpConfig(configPath, config);
+
+    expect(await loadConfig(configPath)).toEqual(config);
+  });
+
+  it.each([
+    ["an empty list", []],
+    ["a single string", "db_blog"],
+    ["non-string IDs", [{ id: "db_blog" }]],
+  ])("rejects %s as the selected databases", async (_label, databases) => {
+    const configPath = path.join(dir, "notcms.config.json");
+    await writeFile(
+      configPath,
+      JSON.stringify({ schema: "src/notcms/schema.ts", databases })
+    );
+    await expect(loadConfig(configPath)).rejects.toThrow(
+      `"databases" in ${configPath} must be a list of one or more database IDs`
+    );
+  });
+
   it("falls back to the default config when the file is missing", async () => {
     expect(await loadConfig(path.join(dir, "missing.json"))).toEqual(
       DEFAULT_CONFIG

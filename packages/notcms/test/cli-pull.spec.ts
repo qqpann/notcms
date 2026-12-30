@@ -466,6 +466,95 @@ export const nc = new Client({ schema })
     });
   });
 
+  describe("with selected databases", () => {
+    const blog = { id: "db_blog", properties: { Title: "title" } } as const;
+    const docs = { id: "db_docs", properties: { Title: "title" } } as const;
+    const tasks = { id: "db_tasks", properties: { Title: "title" } } as const;
+
+    it("pulls and checks only the selected databases", async () => {
+      await writeConfig("schema.ts", ["db_docs", "db_blog"]);
+      stubSchema({ Tasks: tasks, Blog: blog, Docs: docs });
+
+      await expect(pullSchema({ credentials })).resolves.toMatchObject({
+        status: "written",
+        firstDatabaseName: "Blog",
+      });
+      expect(await readGeneratedSchema()).toEqual({ Blog: blog, Docs: docs });
+
+      // Changes to databases that are not selected do not make it stale.
+      stubSchema({ Blog: blog, Docs: docs, Inbox: { ...tasks, id: "db_in" } });
+      await expect(
+        pullSchema({ check: true, credentials })
+      ).resolves.toMatchObject({ status: "up-to-date" });
+
+      stubSchema({ Blog: { ...blog, properties: {} }, Docs: docs });
+      await expect(
+        pullSchema({ check: true, credentials })
+      ).resolves.toMatchObject({ status: "stale" });
+    });
+
+    it("keeps a database selected after it is renamed", async () => {
+      await writeConfig("schema.ts", ["db_blog"]);
+      stubSchema({ Blog: blog, Tasks: tasks });
+      await pullSchema({ credentials });
+
+      stubSchema({ Articles: blog, Tasks: tasks });
+      await expect(pullSchema({ credentials })).resolves.toMatchObject({
+        schemaChanges: [
+          { kind: "database-added", database: "Articles" },
+          { kind: "database-removed", database: "Blog" },
+        ],
+      });
+      expect(await readGeneratedSchema()).toEqual({ Articles: blog });
+    });
+
+    it("leaves other databases out of the first query and the warnings", async () => {
+      await writeConfig("schema.ts", ["db_blog"]);
+      const response = {
+        onboardingDatabaseName: "Tasks",
+        schema: {
+          Tasks: { ...tasks, properties: { Run: "button" } },
+          Blog: { ...blog, properties: { Title: "title", Go: "button" } },
+        },
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(response)))
+      );
+
+      await expect(pullSchema({ credentials })).resolves.toMatchObject({
+        firstDatabaseName: "Blog",
+        unsupportedProperties: [{ database: "Blog", property: "Go" }],
+      });
+    });
+
+    it.each([{ check: false }, { check: true }])(
+      "fails without writing when a selected database is gone (check: $check)",
+      async ({ check }) => {
+        await writeConfig("schema.ts", ["db_blog", "db_docs"]);
+        stubSchema({ Blog: blog, Docs: docs });
+        await pullSchema({ credentials });
+
+        stubSchema({ Blog: blog, Tasks: tasks });
+        const error: Error = await pullSchema({ check, credentials }).then(
+          () => expect.unreachable(),
+          (reason) => reason
+        );
+        const [missing, available] = error.message.split("Available databases");
+        expect(missing).toContain("Docs (db_docs)");
+        expect(missing).not.toContain("db_blog");
+        expect(available).toContain("Tasks (db_tasks)");
+        expect(await readGeneratedSchema()).toEqual({ Blog: blog, Docs: docs });
+      }
+    );
+
+    async function readGeneratedSchema() {
+      return parseGeneratedSchema(
+        await fs.readFile(path.join(dir, "schema.ts"), "utf8")
+      );
+    }
+  });
+
   function stubSchema(schema: Schema) {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(
@@ -478,10 +567,10 @@ export const nc = new Client({ schema })
     return fetchMock;
   }
 
-  async function writeConfig(schemaPath: string) {
+  async function writeConfig(schemaPath: string, databases?: string[]) {
     await fs.writeFile(
       path.join(dir, "notcms.config.json"),
-      JSON.stringify({ schema: schemaPath })
+      JSON.stringify({ schema: schemaPath, databases })
     );
   }
 });

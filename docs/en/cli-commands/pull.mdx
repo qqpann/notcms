@@ -18,7 +18,7 @@ database or its properties change.
 ## What it does
 
 1. Loads `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID`
-2. Reads the schema path from `notcms.config.json`
+2. Reads the schema path and the selected databases from `notcms.config.json`
 3. Fetches the current workspace schema from NotCMS
 4. Generates the configured schema module and its `nc` client
 5. Prints a query for the first database
@@ -56,6 +56,29 @@ npx notcms --env .env.development pull
 ```bash
 npx notcms pull --check
 ```
+
+## Select databases
+
+By default, `pull` generates every database in the workspace. To generate only
+some of them, list their IDs in `databases` (`notcms` 1.2.0 and later; earlier
+versions ignore it):
+
+```json
+{
+  "schema": "src/notcms/schema.ts",
+  "databases": ["nids_0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"]
+}
+```
+
+Run [`notcms init`](/en/cli-commands/init) to choose them from a list, or copy
+each `id` from a generated schema.
+
+- **Renamed in Notion:** the database stays selected, because the ID does not change. Its name in the schema does.
+- **Added to the workspace:** it is left out until you select it. Without `databases`, it is included automatically.
+- **Removed from the workspace:** `pull` and `pull --check` stop with an error and leave the schema file unchanged. Remove the ID from `databases`, or run `init` again.
+
+`pull --check` reads the same file, so commit `notcms.config.json` to check the
+same databases in CI. Changes to other databases do not fail the check.
 
 ## Generated schema
 

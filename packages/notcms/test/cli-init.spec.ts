@@ -4,6 +4,7 @@ import path from "node:path";
 import type { MockInstance } from "vitest";
 
 const promptMocks = vi.hoisted(() => ({
+  checkbox: vi.fn(),
   confirm: vi.fn(),
   input: vi.fn(),
 }));
@@ -15,6 +16,12 @@ const loginMocks = vi.hoisted(() => ({
 const pullMocks = vi.hoisted(() => ({
   pullSchema: vi.fn(),
 }));
+const schemaMocks = vi.hoisted(() => ({
+  fetchSchemaResponse: vi.fn(),
+}));
+const terminalMocks = vi.hoisted(() => ({
+  isInteractiveTerminal: vi.fn(),
+}));
 const dependencyMocks = vi.hoisted(() => ({
   ensureNotcmsDependency: vi.fn(),
 }));
@@ -23,8 +30,18 @@ vi.mock("@inquirer/prompts", () => promptMocks);
 vi.mock("../src/cli/features/dependency.js", () => dependencyMocks);
 vi.mock("../src/cli/features/login.js", () => loginMocks);
 vi.mock("../src/cli/features/pull.js", () => pullMocks);
+vi.mock("../src/cli/features/schema.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...schemaMocks,
+}));
+vi.mock("../src/cli/features/terminal.js", () => terminalMocks);
 
 import { init } from "../src/cli/commands";
+
+const schemaResponse = {
+  schema: { Blog: { id: "db_blog", properties: {} } },
+  unsupportedProperties: [],
+};
 
 describe("init command", () => {
   let dir: string;
@@ -39,6 +56,8 @@ describe("init command", () => {
     dependencyMocks.ensureNotcmsDependency.mockResolvedValue({
       status: "already-installed",
     });
+    schemaMocks.fetchSchemaResponse.mockResolvedValue(schemaResponse);
+    terminalMocks.isInteractiveTerminal.mockReturnValue(true);
   });
 
   afterEach(async () => {
@@ -68,7 +87,10 @@ describe("init command", () => {
     expect(promptMocks.confirm).not.toHaveBeenCalled();
     expect(loginMocks.loginViaBrowser).not.toHaveBeenCalled();
     expect(dependencyMocks.ensureNotcmsDependency).toHaveBeenCalledOnce();
-    expect(pullMocks.pullSchema).toHaveBeenCalledWith({ credentials });
+    expect(pullMocks.pullSchema).toHaveBeenCalledWith({
+      credentials,
+      schemaResponse,
+    });
     expect(output()).toContain('nc.query["Blog posts"].list()');
   });
 
@@ -97,7 +119,10 @@ describe("init command", () => {
       credentials,
       undefined
     );
-    expect(pullMocks.pullSchema).toHaveBeenCalledWith({ credentials });
+    expect(pullMocks.pullSchema).toHaveBeenCalledWith({
+      credentials,
+      schemaResponse,
+    });
     expect(output()).toContain('nc.query[""].list()');
     expect(output()).not.toContain("No databases are available");
     expect(output()).not.toContain("Next, pull your schema");
@@ -116,6 +141,116 @@ describe("init command", () => {
     await expect(
       fs.readFile(path.join(dir, "notcms.config.json"), "utf-8")
     ).resolves.toContain('"schema": "src/notcms/schema.ts"');
+  });
+
+  describe("database selection", () => {
+    const schema = {
+      Blog: { id: "db_blog", properties: {} },
+      Docs: { id: "db_docs", properties: {} },
+      Tasks: { id: "db_tasks", properties: {} },
+    };
+
+    beforeEach(() => {
+      loginMocks.getCredentialsFromEnv.mockReturnValue({
+        secretKey: "ncsec_existing",
+        workspaceId: "ws_existing",
+      });
+      schemaMocks.fetchSchemaResponse.mockResolvedValue({
+        schema,
+        unsupportedProperties: [],
+      });
+      // pull reads the selection from the config, so it must be saved by then.
+      pullMocks.pullSchema.mockImplementation(async () => {
+        const { databases } = await readConfig();
+        return {
+          status: "written",
+          unsupportedProperties: [],
+          summary: { status: "missing" },
+          schemaPath: "src/notcms/schema.ts",
+          firstDatabaseName: String(databases),
+        };
+      });
+    });
+
+    it("saves the selected databases before pulling", async () => {
+      promptMocks.checkbox.mockResolvedValue(["db_blog", "db_docs"]);
+
+      await init();
+
+      expect(checkedChoices()).toEqual(["db_blog", "db_docs", "db_tasks"]);
+      expect(output()).toContain('nc.query["db_blog,db_docs"]');
+      await expect(readConfig()).resolves.toEqual({
+        schema: "src/notcms/schema.ts",
+        databases: ["db_blog", "db_docs"],
+      });
+    });
+
+    it("saves no selection when every database stays selected", async () => {
+      promptMocks.checkbox.mockResolvedValue([
+        "db_blog",
+        "db_docs",
+        "db_tasks",
+      ]);
+
+      await init();
+
+      await expect(readConfig()).resolves.toEqual({
+        schema: "src/notcms/schema.ts",
+      });
+    });
+
+    it("starts from the current config when it runs again", async () => {
+      const current = { schema: "app/schema.ts", databases: ["db_docs"] };
+      await writeConfig(current);
+      promptMocks.input.mockImplementation(async (prompt) => prompt.default);
+      promptMocks.checkbox.mockImplementation(async () => checkedChoices());
+
+      await init();
+
+      await expect(readConfig()).resolves.toEqual(current);
+    });
+
+    it("keeps the current selection without asking when not interactive", async () => {
+      const current = {
+        schema: "src/notcms/schema.ts",
+        databases: ["db_docs"],
+      };
+      await writeConfig(current);
+      terminalMocks.isInteractiveTerminal.mockReturnValue(false);
+
+      await init();
+
+      expect(promptMocks.checkbox).not.toHaveBeenCalled();
+      await expect(readConfig()).resolves.toEqual(current);
+    });
+
+    it("does not ask when the workspace has one database", async () => {
+      schemaMocks.fetchSchemaResponse.mockResolvedValue(schemaResponse);
+
+      await init();
+
+      expect(promptMocks.checkbox).not.toHaveBeenCalled();
+    });
+
+    function checkedChoices(): string[] {
+      const { choices } = promptMocks.checkbox.mock.calls[0][0] as {
+        choices: { value: string; checked: boolean }[];
+      };
+      return choices.filter((c) => c.checked).map((c) => c.value);
+    }
+
+    async function readConfig() {
+      return JSON.parse(
+        await fs.readFile(path.join(dir, "notcms.config.json"), "utf-8")
+      );
+    }
+
+    async function writeConfig(config: object) {
+      await fs.writeFile(
+        path.join(dir, "notcms.config.json"),
+        JSON.stringify(config)
+      );
+    }
   });
 
   it("prints setup guidance only when the schema has no database keys", async () => {

@@ -18,7 +18,7 @@ npx notcms pull
 ## 実行内容
 
 1. `NOTCMS_SECRET_KEY`と`NOTCMS_WORKSPACE_ID`を読み込み
-2. `notcms.config.json`からスキーマの出力先を読み込み
+2. `notcms.config.json`からスキーマの出力先と、選択したデータベースを読み込み
 3. NotCMSから現在のワークスペーススキーマを取得
 4. 設定されたスキーマmoduleと`nc`クライアントを生成
 5. 最初のデータベース用クエリを表示
@@ -56,6 +56,28 @@ npx notcms --env .env.development pull
 ```bash
 npx notcms pull --check
 ```
+
+## データベースを選ぶ
+
+既定では、ワークスペースのすべてのデータベースの型を生成します。一部だけを生成するには、
+`databases`にIDを並べます（`notcms` 1.2.0以降。それより前のバージョンはこの設定を無視します）：
+
+```json
+{
+  "schema": "src/notcms/schema.ts",
+  "databases": ["nids_0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"]
+}
+```
+
+[`notcms init`](/ja/cli-commands/init)を実行すると一覧から選べます。生成済みスキーマの`id`を
+書き写しても構いません。
+
+- **Notionで名前を変えたとき：** IDは変わらないため、選択されたままです。スキーマ内の名前は変わります。
+- **ワークスペースに追加したとき：** 選択するまで含まれません。`databases`がなければ自動で含まれます。
+- **ワークスペースから削除したとき：** `pull`と`pull --check`はエラーで止まり、スキーマファイルを変更しません。`databases`からIDを削除するか、`init`をもう一度実行します。
+
+`pull --check`も同じファイルを読みます。CIで同じデータベースを確認するには、
+`notcms.config.json`をコミットします。選んでいないデータベースの変更では失敗しません。
 
 ## 生成されるスキーマ
 
