@@ -4,7 +4,7 @@ import { apiFetch, apiRoutes, getApiHost } from "../../api.js";
 import { PROPERTY_TYPES, type Properties, type Schema } from "../../types.js";
 import type { Credentials } from "../types.js";
 
-const DASHBOARD_URL = "https://dash.notcms.com/";
+export const DASHBOARD_URL = "https://dash.notcms.com/";
 
 const PROPERTY_TYPE_SET: ReadonlySet<string> = new Set(PROPERTY_TYPES);
 

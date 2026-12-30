@@ -7,6 +7,7 @@ import dedent from "dedent";
 import { dumpConfig } from "./features/config.js";
 import type { DependencySetupResult } from "./features/dependency.js";
 import type { PullSchemaOptions, PullSchemaResult } from "./features/pull.js";
+import { DASHBOARD_URL } from "./features/schema.js";
 import type { Config, Credentials } from "./types.js";
 
 type LoginResult = {
@@ -40,8 +41,9 @@ export async function init() {
     )
   );
 
-  if (isNextProject()) {
-    printNextProjectGuidance();
+  const nextConfig = findFrameworkConfig("next");
+  if (nextConfig) {
+    printNextProjectGuidance(nextConfig);
   }
 
   // NOTE: login depends on process.env, so it must be imported after the CLI
@@ -107,36 +109,36 @@ export async function pull(options: { check?: boolean } = {}) {
   await runPull({ check: options.check });
 }
 
-function isNextProject() {
-  const ext = [".js", ".ts", ".mjs", ".cjs"];
-  return ext.some((extension) =>
-    existsSync(path.resolve(process.cwd(), `next.config${extension}`))
-  );
+/**
+ * Find the file name of a framework config such as `next.config.ts`.
+ */
+function findFrameworkConfig(framework: "next" | "astro") {
+  const ext = [".js", ".ts", ".mjs", ".cjs", ".mts"];
+  return ext
+    .map((extension) => `${framework}.config${extension}`)
+    .find((name) => existsSync(path.resolve(process.cwd(), name)));
 }
 
-function printNextProjectGuidance() {
+function printNextProjectGuidance(configFile: string) {
   console.log(
     boxen(
       dedent`
       Next.js project detected.
 
-      In order to use next/image with NotCMS,
-      add the following to your next.config.(js|ts):
+      If you use next/image with images from NotCMS,
+      add this to the config object in ${chalk.blue(configFile)}:
 
       ${boxen(
         dedent`
-        module.exports = {
-          images: {
-            remotePatterns: [
-              {
-                protocol: 'https',
-                hostname: 'api.notcms.com',
-                port: '',
-                pathname: '/v1/**',
-              },
-            ],
-          },
-        }
+        images: {
+          remotePatterns: [
+            {
+              protocol: "https",
+              hostname: "api.notcms.com",
+              pathname: "/v1/**",
+            },
+          ],
+        },
         `,
         { padding: 1, borderColor: "gray", borderStyle: "round" }
       )}
@@ -382,7 +384,11 @@ function printFirstQuery(
         dedent`
           No databases are available in this workspace yet.
 
-          Add and sync a database in the dashboard, then run:
+          Add a database in the dashboard and wait for its first sync:
+
+            ${chalk.blue(DASHBOARD_URL)}
+
+          Then run:
 
             ${chalk.blue("$ npx notcms pull")}
         `,
@@ -406,6 +412,10 @@ function printFirstQuery(
           ${chalk.blue(`const [pages, error] = await nc.query[${databaseName}].list();`)}
           ${chalk.blue("if (error) throw error;")}
           ${chalk.blue("console.log(pages);")}
+
+        Then show your pages on a site:
+
+          ${chalk.blue(getDisplayGuideUrl())}
       `,
       {
         padding: 1,
@@ -415,4 +425,17 @@ function printFirstQuery(
       }
     )
   );
+}
+
+/**
+ * Link to the guide that builds list and article pages for this project.
+ */
+function getDisplayGuideUrl() {
+  if (findFrameworkConfig("next")) {
+    return "https://docs.notcms.com/en/examples/nextjs";
+  }
+  if (findFrameworkConfig("astro")) {
+    return "https://docs.notcms.com/en/examples/astro";
+  }
+  return "https://docs.notcms.com/en/quickstart";
 }

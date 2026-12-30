@@ -106,12 +106,19 @@ console.log(post.content);
 その実装には[検証済みのコンテンツレシピ](/ja/examples/content-recipes)を利用できます。
 URLにslugを使う場合は [getFirst](/ja/usage/get) を参照してください。
 
+## 5. サイトに表示する
+
+クエリでページを取得できたら、使っているフレームワークのガイドへ進みます。
+どちらも、一覧ページと記事ページを作ります。
+
+- [Next.js](/ja/examples/nextjs)
+- [Astro](/ja/examples/astro)
+
 ## サイトを最新に保つ
 
 Notionの本文を編集したら、同期を待ち、必要に応じてサイトのキャッシュ更新や再ビルドを行います。
 データベースのプロパティを変更した場合は、さらに `npx notcms pull` とアプリの型検査を実行します。
 `pull` は同期済みのスキーマを取得するコマンドで、コンテンツの同期は開始しません。
 
-次は [Next.js](/ja/examples/nextjs)、[Astro](/ja/examples/astro)、
-[CIでのスキーマ確認](/ja/cli-commands/schema-ci)へ進めます。
+デプロイ前にプロパティの変更に気づけるよう、[CIでのスキーマ確認](/ja/cli-commands/schema-ci)も設定できます。
 古い環境からの更新は[移行ガイド](/ja/cli-commands/migration)を参照してください。

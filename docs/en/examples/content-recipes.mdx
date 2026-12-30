@@ -71,6 +71,17 @@ These routes assume the standard `@/*` alias to `src/*` and the default cache
 configuration. Awaiting `connection()` makes the page depend on a real request.
 The example labels are placeholders: use your application's translation messages.
 
+If `next.config.ts` has `cacheComponents: true`, which recent versions of
+`create-next-app` turn on, request-time pages need a loading state or the build
+fails. Add a `loading.tsx` next to each `page.tsx` in this recipe:
+
+```tsx
+// app/[locale]/releases/loading.tsx
+export default function Loading() {
+  return <p>Loading…</p>;
+}
+```
+
 ```tsx
 // app/[locale]/releases/page.tsx
 import { notFound } from "next/navigation";

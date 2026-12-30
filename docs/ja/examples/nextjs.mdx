@@ -1,31 +1,43 @@
 ---
 title: Next.jsとの連携
-description: サーバーで描画するNext.jsページからNotCMSのコンテンツを取得する
+description: Notionのデータベースから、Next.jsでブログの一覧と記事ページを作る
 ---
 
-NotCMSはNext.jsのサーバー側で使い、シークレットキーをブラウザへ渡さないようにします。
-Next.js App Routerのプロジェクト内で[クイックスタート](/ja/quickstart)を進めてください。
-以下はNotCMS 0.5.0以降と、`published` チェックボックスを持つ `blog` データベースの例です。
-名前は生成されたスキーマに合わせて置き換えてください。
+このガイドでは、Next.js App Routerのプロジェクトに2つのページを追加します。
+公開した記事の一覧（`/blog`）と、記事ページ（`/blog/[id]`）です。
+ファイルをそのままコピーし、名前を自分のものに置き換えると、ブログとして動きます。
 
-## 生成されたクライアントを使う
+先に[クイックスタート](/ja/quickstart)の手順1と2をプロジェクト内で済ませ、
+`src/notcms/schema.ts` と `.env.local` がある状態にしてください。
 
-`notcms init` はスキーマを作り、`nc` をexportします。Next.jsはサーバー側で `.env.local` を読み込むので、
-サーバーコンポーネントやサーバー専用の関数からそのクライアントをimportします。
-`"use client"` を指定したコンポーネントにはimportしないでください。
-自分でクライアントを作る場合は `new Client({ schema })` のように `schema` を渡します。
-認証情報だけでは型付きのクエリを定義できません。
+コードは次の構成を前提にしています。違う場合は合わせて変更してください。
 
-## 公開するページの一覧を取得する
+- データベース名は `blog` で、`published` チェックボックスがあります。
+  生成されたスキーマにある名前を使います（例：`nc.query.Blog`、`Published`）。
+- コードは `src/` にあり、`@/` が `src/` を指しています。`src/app` フォルダがない場合は、
+  ファイルを `app/` と `lib/` に作り、クライアントは `@/src/notcms/schema` からimportします。
 
-非同期のサーバーコンポーネントから、次のような関数を呼びます。
-相対importは、生成したスキーマの保存先に合わせて変更してください。
+## 1. Markdownの表示に使うパッケージを入れる
+
+NotCMSはページの本文をMarkdownで返します。このガイドでは
+[react-markdown](https://github.com/remarkjs/react-markdown)で表示します。
+本文にHTMLが含まれていても、実行せずに文字として表示します。
+
+```bash
+npm install react-markdown remark-gfm
+```
+
+## 2. 公開した記事を取得する
 
 {/* docs-check */}
 ```typescript
-import { nc } from "./notcms/schema";
+// src/lib/posts.ts
+import { cacheLife } from "next/cache";
+import { nc } from "@/notcms/schema";
 
 export async function getPublishedPosts() {
+  "use cache";
+  cacheLife("minutes");
   const [posts, error] = await nc.query.blog.list({
     where: { published: true },
   });
@@ -33,51 +45,128 @@ export async function getPublishedPosts() {
   return posts;
 }
 
-export type BlogSummary = (typeof nc.query.blog.$inferPages)[number];
-```
-
-`post.title` を表示し、`/blog/${post.id}` へリンクします。Notionで定義したプロパティは
-`post.properties` に、ページのタイトルとIDはトップレベルにあります。
-取得エラーをthrowすると、Next.jsのエラー境界でサービス障害を扱えます。
-障害を、取得に成功した空の一覧として表示しないようにします。
-
-## 個別ページを取得する
-
-プロパティで検索すると、公開条件を適用しながら本文を取得できます。
-
-{/* docs-check */}
-```typescript
-import { nc } from "./notcms/schema";
-
 export async function getPublishedPost(id: string) {
+  "use cache";
+  cacheLife("minutes");
   const [post, error] = await nc.query.blog.getFirst({
     where: { id: { in: [id] }, published: true },
   });
   if (error) throw error;
   return post;
 }
-
-export type BlogPage = typeof nc.query.blog.$inferPage;
 ```
 
-`app/blog/[id]/page.tsx` で `params` をawaitしてIDを取り出し、この関数を呼びます。
-結果が `null` の場合にだけNext.jsの `notFound()` を呼んでください。サービスの障害はエラーとして扱います。
-`getFirst` は同期済みの本文を読むため、Notionの変更は次の同期後に反映されます。
-`get(id)` との違いは[1ページの取得](/ja/usage/get)を参照してください。
+`"use cache"` を使うには、`next.config.ts` に `cacheComponents: true` が必要です。
+最近の `create-next-app` では最初から有効です。設定がないプロジェクトでは
+[Cache Componentsを使わないプロジェクト](#cache-componentsを使わないプロジェクト)の手順に従ってください。
 
-Markdown本文は `post.content` にあります。`post.properties.content` ではありません。
-コンテンツの信頼度に合ったMarkdownレンダラーで描画してください。
-HTMLを許可する場合、信頼できないHTMLはページへ挿入する前にサニタイズします。
+## 3. 一覧を表示する
 
-## 公開条件と更新方法を決める
+```tsx
+// src/app/blog/page.tsx
+import Link from "next/link";
+import { getPublishedPosts } from "@/lib/posts";
 
-予約公開、言語のフォールバック、一覧と個別ページそれぞれの確認には、
-[検証済みのコンテンツレシピ](/ja/examples/content-recipes)を利用できます。
-このガイドには、非同期の `params` を使ったNext.jsルートの例があります。
-再利用できるクエリと公開判定のコードは
-[`examples/content-recipes`](https://github.com/qqpann/notcms/tree/main/examples/content-recipes)
-で管理し、SDKのテストで検証しています。
+export default async function BlogPage() {
+  const posts = await getPublishedPosts();
+  return (
+    <main>
+      <h1>ブログ</h1>
+      {posts.length === 0 && <p>公開した記事はまだありません。</p>}
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>
+            <Link href={`/blog/${post.id}`}>{post.title}</Link>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+```
 
-Notionの同期後は、アプリで設定したキャッシュも更新してください。
-静的にビルドしたサイトでは、編集の反映や公開を取り消したページの削除に再ビルドが必要です。
-アプリに合う方式を明示的に選んでください。SDKへのリクエスト自体は、Next.jsのキャッシュ無効化やデプロイを行いません。
+ページのタイトルとIDはトップレベルにあります。
+Notionで定義したプロパティは `post.properties` にあります。
+
+## 4. 記事を表示する
+
+```tsx
+// src/app/blog/[id]/page.tsx
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { getPublishedPost } from "@/lib/posts";
+
+type Props = { params: Promise<{ id: string }> };
+
+export default function PostPage({ params }: Props) {
+  return (
+    <main>
+      <Suspense fallback={<p>読み込み中…</p>}>
+        <Post params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Post({ params }: Props) {
+  const { id } = await params;
+  const post = await getPublishedPost(id);
+  if (!post) notFound();
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <Markdown remarkPlugins={[remarkGfm]}>{post.content}</Markdown>
+    </article>
+  );
+}
+```
+
+Markdown本文は `post.properties.content` ではなく `post.content` です。
+
+## 5. ページを開く
+
+`npm run dev` を実行し、`http://localhost:3000/blog` を開きます。
+
+- **一覧が空の場合：** Notionのページで `published` にチェックを入れ、次の同期を待ちます。
+  最後に同期した日時はダッシュボードで確認できます。
+- **見出しや箇条書きが普通の文字に見える場合：** Tailwind CSSがブラウザの標準の見た目を消しています。
+  `@tailwindcss/typography` を入れ、`globals.css` に `@plugin "@tailwindcss/typography";` を追加して、
+  `<article className="prose">` とします。
+- **`secretKey is required` と表示される場合：** `.env.local` がないか、サーバーの起動後に追加されています。
+  `npm run dev` を起動し直してください。デプロイするときは、ホスティングサービスにも
+  `NOTCMS_SECRET_KEY` と `NOTCMS_WORKSPACE_ID` を設定します。
+
+## Cache Componentsを使わないプロジェクト
+
+`next.config.ts` に `cacheComponents: true` がない場合、`"use cache"` はエラーになります。
+次の2か所を変更してください。
+
+1. `src/lib/posts.ts` から、`cacheLife` のimportと、`"use cache"` と `cacheLife("minutes")` の行を消します。
+2. 2つの `page.tsx` で、importの下に次の行を追加します。
+
+```typescript
+export const revalidate = 60;
+```
+
+`revalidate` がないと、一覧はビルド時に一度だけ作られ、
+Notionで編集しても次にビルドするまで表示が変わりません。
+
+## 編集がサイトに出るまで
+
+Notionの編集は、NotCMSが同期し、そのあとNext.jsがキャッシュを更新するとサイトに出ます。
+上のコードでは、ページが開かれたときに、多くても1分に1回だけ更新します。
+SDKのリクエスト自体は、Next.jsのキャッシュの削除やデプロイを行いません。
+
+## 公開する前に
+
+- `nc` はサーバー側のコード（サーバーコンポーネント、Route Handler、サーバー専用の関数）だけで使います。
+  シークレットキーがブラウザに渡らないよう、`"use client"` を指定したファイルにはimportしないでください。
+- 2つの関数はどちらも `published` を確認するので、非公開のページはIDを指定しても開けません。
+  公開条件を変えるときは、両方を変更してください。
+- 取得エラーは上のコードのようにthrowします。空の一覧ではなく `error.tsx` のページが表示されます。
+  `notFound()` は結果が `null` のときだけ呼びます。
+
+URLにslugを使う場合は[1ページを取得する](/ja/usage/get)を参照してください。
+公開日の予約や複数言語には[検証済みのコンテンツレシピ](/ja/examples/content-recipes)を利用できます。

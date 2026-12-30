@@ -111,6 +111,14 @@ rendering a public detail page, check its publication rule again. Use the
 [tested content recipes](/en/examples/content-recipes) for that workflow.
 If your URL uses a slug, see [getFirst](/en/usage/get).
 
+## 5. Show it on your site
+
+Once the query prints your pages, follow the guide for your framework. Each one
+builds a list page and an article page:
+
+- [Next.js](/en/examples/nextjs)
+- [Astro](/en/examples/astro)
+
 ## Keep the site current
 
 After editing Notion content, wait for synchronization and refresh the site's
@@ -118,6 +126,6 @@ cache or rebuild it as appropriate. After changing database properties, also
 run `npx notcms pull` and your application's typecheck. `pull` retrieves the
 synchronized schema; it does not start a content sync.
 
-Continue with [Next.js](/en/examples/nextjs), [Astro](/en/examples/astro), or
+To catch property changes before a deployment, add
 [schema checks in CI](/en/cli-commands/schema-ci). For older installations, see
 [migration](/en/cli-commands/migration).

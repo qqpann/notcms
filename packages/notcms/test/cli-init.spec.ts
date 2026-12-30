@@ -160,8 +160,7 @@ describe("init command", () => {
 
     expect(pullMocks.pullSchema).toHaveBeenCalled();
     expect(output()).toContain('nc.query["Blog"].list()');
-    const lastLog = logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0];
-    expect(String(lastLog)).toContain("$ pnpm add notcms");
+    expect(lastLog()).toContain("$ pnpm add notcms");
   });
 
   it("prints a failed dependency install command and error after schema generation", async () => {
@@ -187,9 +186,8 @@ describe("init command", () => {
     await init();
 
     expect(output()).toContain('nc.query["Blog"].list()');
-    const lastLog = logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0];
-    expect(String(lastLog)).toContain("npm install failed with exit code 1.");
-    expect(String(lastLog)).toContain("$ npm install notcms");
+    expect(lastLog()).toContain("npm install failed with exit code 1.");
+    expect(lastLog()).toContain("$ npm install notcms");
   });
 
   it("reports an unverified Yarn PnP resolution without claiming the package is missing", async () => {
@@ -214,11 +212,10 @@ describe("init command", () => {
 
     await init();
 
-    const lastLog = logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0];
-    expect(String(lastLog)).toContain("Yarn PnP project's notcms resolution");
-    expect(String(lastLog)).toContain("has not been verified");
-    expect(String(lastLog)).not.toContain("project still needs the notcms");
-    expect(String(lastLog)).toContain("$ yarn install");
+    expect(lastLog()).toContain("Yarn PnP project's notcms resolution");
+    expect(lastLog()).toContain("has not been verified");
+    expect(lastLog()).not.toContain("project still needs the notcms");
+    expect(lastLog()).toContain("$ yarn install");
   });
 
   it("prints package-manager configuration guidance after schema generation", async () => {
@@ -242,12 +239,11 @@ describe("init command", () => {
     await init();
 
     expect(output()).toContain('nc.query["Blog"].list()');
-    const lastLog = logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0];
-    expect(String(lastLog)).toContain(
+    expect(lastLog()).toContain(
       "Multiple package-manager lockfiles were found."
     );
-    expect(String(lastLog)).toContain("then install notcms as a direct");
-    expect(String(lastLog)).toContain("project dependency");
+    expect(lastLog()).toContain("then install notcms as a direct");
+    expect(lastLog()).toContain("project dependency");
   });
 
   it.each([
@@ -281,10 +277,71 @@ describe("init command", () => {
       expect(output()).toContain(
         "https://docs.notcms.com/en/cli-commands/schema-ci"
       );
-      const lastLog = logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0];
-      expect(String(lastLog)).toContain(finalGuidance);
+      expect(lastLog()).toContain(finalGuidance);
     }
   );
+
+  it.each([
+    {
+      configFile: "next.config.ts",
+      guide: "https://docs.notcms.com/en/examples/nextjs",
+    },
+    {
+      configFile: "astro.config.mjs",
+      guide: "https://docs.notcms.com/en/examples/astro",
+    },
+    { configFile: null, guide: "https://docs.notcms.com/en/quickstart" },
+  ])(
+    "links to the display guide for $configFile after the first query",
+    async ({ configFile, guide }) => {
+      if (configFile) {
+        await fs.writeFile(path.join(dir, configFile), "export default {};");
+      }
+      mockPulledSchema("Blog");
+
+      await init();
+
+      expect(lastLog()).toContain(guide);
+    }
+  );
+
+  it("prints an images setting that fits the detected Next.js config file", async () => {
+    await fs.writeFile(path.join(dir, "next.config.ts"), "export default {};");
+    mockPulledSchema("Blog");
+
+    await init();
+
+    expect(output()).toContain("next.config.ts");
+    expect(output()).toContain('hostname: "api.notcms.com"');
+    // next.config.ts and .mjs are ES modules, so CommonJS code would fail there.
+    expect(output()).not.toContain("module.exports");
+  });
+
+  it("links to the dashboard when the workspace has no databases", async () => {
+    mockPulledSchema(null);
+
+    await init();
+
+    expect(lastLog()).toContain("https://dash.notcms.com/");
+  });
+
+  function lastLog(): string {
+    return String(logSpy.mock.calls[logSpy.mock.calls.length - 1]?.[0]);
+  }
+
+  function mockPulledSchema(firstDatabaseName: string | null) {
+    loginMocks.getCredentialsFromEnv.mockReturnValue({
+      secretKey: "ncsec_existing",
+      workspaceId: "ws_existing",
+    });
+    pullMocks.pullSchema.mockResolvedValue({
+      status: "written",
+      unsupportedProperties: [],
+      summary: { status: "missing" },
+      schemaPath: "src/notcms/schema.ts",
+      firstDatabaseName,
+    });
+  }
 
   function output(): string {
     return logSpy.mock.calls.map(([value]) => String(value)).join("\n");
