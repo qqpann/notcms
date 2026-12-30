@@ -170,6 +170,31 @@ export const nc = new Client({
 The generated schema module still reads `process.env` when it is imported, so
 copy the values there as shown in the Vite tab above.
 
+## Using a Different Database per Environment
+
+The generated schema is a plain object, so you can replace a database ID when
+you create the client, for example to read a staging database:
+
+{/* docs-check */}
+```typescript
+import { Client } from 'notcms';
+import { schema } from './notcms/schema';
+
+export const nc = new Client({
+  schema: {
+    ...schema,
+    blog: {
+      ...schema.blog,
+      id: process.env.NOTCMS_BLOG_DATABASE_ID ?? schema.blog.id,
+    },
+  },
+});
+```
+
+- Keep this in your own file, because `npx notcms pull` rewrites the generated schema file. Import `nc` from your file, not from the generated one.
+- Both databases need the same property names and types, because the types come from the generated schema.
+- If the other database is in another NotCMS workspace, also set `NOTCMS_SECRET_KEY` and `NOTCMS_WORKSPACE_ID` for that environment.
+
 ## Troubleshooting
 
 ### Common Issues
