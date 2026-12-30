@@ -57,7 +57,9 @@ export function resolveFilePath(
     return sanitizeSegment(value);
   });
 
-  return { path: resolved, missingKeys };
+  // Match the paths git prints, so "./content/a.md" is not taken for a stale
+  // copy of "content/a.md".
+  return { path: path.posix.normalize(resolved), missingKeys };
 }
 
 export interface PlannedPagePath {
